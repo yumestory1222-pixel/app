@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3ecdd">
+  <title>플래그잇</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 class="logo"><span class="logo-flag" aria-hidden="true"></span>플래그잇</h1>
+    <div class="stats" id="stats"></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="arrangeBtn" title="정렬" aria-label="메모 정렬">
+        <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="filters" id="filters" role="tablist">
+    <button class="chip on" data-filter="all">전체</button>
+    <button class="chip" data-filter="flag">🚩 깃발</button>
+    <button class="chip" data-filter="soon">⏰ 마감 임박</button>
+    <button class="chip" data-filter="active">진행 중</button>
+    <button class="chip" data-filter="done">완료</button>
+  </nav>
+
+  <main class="board-wrap" id="boardWrap">
+    <div class="board" id="board"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="empty-note">
+        <b>아직 메모가 없어요</b>
+        <span>오른쪽 아래 <b>+</b> 를 눌러<br>첫 할 일을 붙여 보세요</span>
+      </div>
+    </div>
+  </main>
+
+  <button class="fab" id="addBtn" aria-label="새 메모">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- 편집 시트 -->
+  <div class="sheet-bg" id="sheetBg" hidden>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="메모 편집">
+      <div class="sheet-paper" id="sheetPaper">
+        <div class="sheet-head">
+          <input class="title-input" id="titleInput" placeholder="메모 제목" maxlength="60">
+          <button class="flag-toggle" id="flagToggle" aria-pressed="false" title="깃발 꽂기">
+            <svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/></svg>
+          </button>
+        </div>
+        <ul class="edit-items" id="editItems"></ul>
+        <form class="add-item" id="addItemForm">
+          <span class="plus">+</span>
+          <input id="itemInput" placeholder="할 일 추가 후 Enter" maxlength="120" autocomplete="off">
+        </form>
+      </div>
+      <div class="sheet-opts">
+        <div class="colors" id="colors"></div>
+        <label class="due">
+          <span>마감</span>
+          <input type="date" id="dueInput">
+          <button type="button" class="link" id="dueClear">지우기</button>
+        </label>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn ghost danger" id="deleteBtn">삭제</button>
+        <button class="btn" id="doneBtn">완료</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastAction">되돌리기</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

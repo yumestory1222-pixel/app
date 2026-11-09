@@ -1,0 +1,17 @@
+{
+  "name": "플래그잇",
+  "short_name": "플래그잇",
+  "description": "포스트잇처럼 붙이고 깃발을 꽂는 할 일 보드",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3ecdd",
+  "theme_color": "#f3ecdd",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
