@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="동영상에서 가장 잘 나온 장면을 골라 사진으로 저장">
+  <title>베스트샷</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="bestshot.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <h1>베스트샷</h1>
+      <p class="muted">동영상을 올리면 가장 잘 나온 장면을 골라 사진으로 저장해 드려요.</p>
+    </header>
+
+    <!-- 1. 영상 선택 -->
+    <section id="stepPick" class="card">
+      <label class="drop" id="drop">
+        <input id="file" type="file" accept="video/*" hidden>
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+        <b>동영상 선택</b>
+        <span class="muted">갤러리에서 고르거나 여기로 끌어다 놓기</span>
+      </label>
+
+      <div class="opt">
+        <span class="opt-label">몇 장 고를까요?</span>
+        <div class="seg" id="countSeg">
+          <button data-v="3">3</button><button data-v="6" class="on">6</button><button data-v="9">9</button><button data-v="12">12</button>
+        </div>
+      </div>
+      <label class="opt switch">
+        <span>
+          <span class="opt-label">인물 우선</span>
+          <span class="muted small">눈 감은 장면은 빼고 웃는 얼굴을 우선해요 (처음 한 번 약 4MB 다운로드)</span>
+        </span>
+        <input id="faceMode" type="checkbox" checked>
+        <i></i>
+      </label>
+      <p class="muted small note">영상은 서버로 올라가지 않고 이 기기 안에서만 분석돼요.</p>
+    </section>
+
+    <!-- 2. 분석 중 -->
+    <section id="stepWork" class="card" hidden>
+      <p id="workTitle" class="work-title">영상 여는 중…</p>
+      <div class="bar"><i id="barFill"></i></div>
+      <p id="workSub" class="muted small"></p>
+      <button id="btnCancel" class="text-btn">취소</button>
+    </section>
+
+    <!-- 3. 결과 -->
+    <section id="stepResult" hidden>
+      <div class="result-head">
+        <h2>베스트샷 <span id="resultCount" class="muted"></span></h2>
+        <button id="btnAll" class="pill accent">전체 저장</button>
+      </div>
+      <p id="resultInfo" class="muted small"></p>
+      <div id="grid" class="grid"></div>
+
+      <details class="card manual" id="manual">
+        <summary>직접 고르기</summary>
+        <p class="muted small">재생 위치를 원하는 장면에 맞춘 뒤 추가하세요.</p>
+        <video id="player" playsinline controls muted preload="auto"></video>
+        <div class="step-row">
+          <button class="pill" data-step="-1">◀ 1프레임</button>
+          <button id="btnAdd" class="pill accent">이 장면 추가</button>
+          <button class="pill" data-step="1">1프레임 ▶</button>
+        </div>
+      </details>
+
+      <button id="btnRestart" class="pill wide">다른 영상 고르기</button>
+    </section>
+  </div>
+
+  <!-- 크게 보기 -->
+  <section id="viewer" hidden>
+    <header class="viewer-head">
+      <button id="btnClose" class="text-btn">닫기</button>
+      <span id="viewerTitle"></span>
+      <span></span>
+    </header>
+    <div class="viewer-body"><img id="viewerImg" alt="선택한 장면"><p id="viewerLoading" class="muted">고화질로 만드는 중…</p></div>
+    <p id="viewerScore" class="muted small center"></p>
+    <div class="viewer-actions">
+      <button id="btnShare" class="pill">공유</button>
+      <button id="btnSave" class="pill accent">저장</button>
+      <button id="btnRemove" class="pill danger">빼기</button>
+    </div>
+  </section>
+
+  <div id="toast" hidden></div>
+  <video id="video" playsinline muted preload="auto"></video>
+  <script type="module" src="bestshot.js"></script>
+</body>
+</html>
