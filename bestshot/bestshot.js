@@ -5,15 +5,20 @@ const $ = (id) => document.getElementById(id);
 const video = $('video');
 
 const ANALYZE_W = 480;      // 분석용 프레임 가로 크기
-const MAX_SAMPLES = 300;    // 최대 샘플 수
-const MIN_STEP = 1 / 15;    // 샘플 간격 하한(초)
+const CHUNK = 2;            // 영상을 이 길이(초)씩 끊어서 구간마다 한 장 후보를 뽑음
+const PER_CHUNK = 8;        // 구간마다 살펴볼 장면 수
+const MAX_FRAMES = 400;     // 긴 영상은 구간당 장면 수를 줄여 이 수를 넘지 않게
 const THUMB_W = 480;        // 결과 썸네일 크기
+const FACE_W = 640;         // 얼굴 분석용 프레임 가로 크기
 const SAME_SCENE = 0.2;     // 장면 거리가 이보다 작으면 같은 장면 (흐린/선명한 버전 비교용)
-const NEAR_SAME = 0.16;     // 이보다 작으면 사실상 같은 사진 → 둘 다 고르지 않음
+const NEAR_SAME = 0.16;     // 구도가 이보다 가까우면 사실상 같은 사진 → 둘 다 고르지 않음
+const SAME_PERSON = 0.55;   // 얼굴 특징 거리가 이보다 작으면 같은 사람
+const REPEAT_PENALTY = 0.3; // 이미 고른 사람만 나오는 사진은 한 번 나올 때마다 점수에 곱함
 
-const MP_VER = '0.10.14';
-const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
-const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+// claude.ai 링크 안인지 (저장 방식과 얼굴 인식 파일 위치가 다름)
+const inClaude = !!window.claude?.use;
+const FACE_VER = '1.7.14';
+const FACE_BASE = window.BESTSHOT_FACE_BASE || (inClaude ? '.' : `https://cdn.jsdelivr.net/npm/@vladmandic/face-api@${FACE_VER}`);
 
 const state = {
   file: null,
@@ -24,9 +29,9 @@ const state = {
   fps: 30,
 };
 
-let landmarker = null;
-let landmarkerFailed = false;
-let landmarkerLoading = null;
+let faceapi = null;
+let faceFailed = false;
+let faceLoading = null;
 
 /* ---------- 화면 전환 ---------- */
 function show(step) {
@@ -161,9 +166,10 @@ function measure(img) {
     }
   }
 
-  const clip = (dark + bright) / n;
-  let exposure = 1 - Math.min(1, Math.abs(mean - 0.5) / 0.42);
-  exposure *= 1 - Math.min(1, clip * 1.5);
+  // 노출: 너무 어둡거나 밝으면 감점. 하얗게 날아간 부분은 크게, 검은 그림자는 조금만 감점
+  let exposure = 1 - Math.min(1, Math.abs(mean - 0.48) / 0.5);
+  exposure *= 1 - Math.min(1, (bright / n) * 2);
+  exposure *= 1 - Math.min(0.4, (dark / n) * 0.5);
   return { sharp: Math.log(1 + lapVar * 1e4), contrast: Math.min(1, std / 0.22), exposure, tiny, struct, color };
 }
 
@@ -194,51 +200,90 @@ function sceneDist(a, b) {
   return 0.6 * (best / 1.1) + 0.4 * Math.min(1, (cd / 48) * 5);
 }
 
-/* ---------- 얼굴(눈 뜸/미소) ---------- */
-function loadLandmarker() {
-  landmarkerLoading ??= loadLandmarkerOnce();
-  return landmarkerLoading;
+/* ---------- 얼굴 (눈 뜸 / 미소 / 같은 사람인지) ---------- */
+function loadFaces() {
+  faceLoading ??= loadFacesOnce();
+  return faceLoading;
 }
-async function loadLandmarkerOnce() {
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('script ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function loadFacesOnce() {
   try {
-    const vision = await import(`${MP_BASE}/vision_bundle.mjs`);
-    const fileset = await vision.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-    const opts = (delegate) => ({
-      baseOptions: { modelAssetPath: FACE_MODEL, delegate },
-      runningMode: 'IMAGE', numFaces: 5, outputFaceBlendshapes: true,
-    });
-    try { landmarker = await vision.FaceLandmarker.createFromOptions(fileset, opts('GPU')); }
-    catch { landmarker = await vision.FaceLandmarker.createFromOptions(fileset, opts('CPU')); }
+    if (!window.faceapi) await loadScript(`${FACE_BASE}/dist/face-api.js`);
+    const fa = window.faceapi;
+    try { await fa.tf.setBackend('webgl'); } catch { /* 기본 백엔드 사용 */ }
+    await fa.tf.ready();
+    const m = `${FACE_BASE}/model`;
+    await Promise.all([
+      fa.nets.tinyFaceDetector.loadFromUri(m),
+      fa.nets.faceLandmark68Net.loadFromUri(m),
+      fa.nets.faceExpressionNet.loadFromUri(m),
+      fa.nets.faceRecognitionNet.loadFromUri(m),
+    ]);
+    faceapi = fa;
   } catch (e) {
     console.warn('얼굴 인식을 불러오지 못했어요', e);
-    landmarkerFailed = true;
+    faceFailed = true;
   }
-  return landmarker;
+  return faceapi;
 }
 
-function faceScore() {
-  if (!landmarker) return null;
+const faceCanvas = document.createElement('canvas');
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// 눈 세로/가로 비율 (뜬 눈 약 0.3, 감은 눈 0.15 이하)
+const eyeRatio = (p) => (dist2(p[1], p[5]) + dist2(p[2], p[4])) / (2 * dist2(p[0], p[3]));
+
+async function faceInfo() {
+  if (!faceapi) return null;
+  const w = Math.min(FACE_W, video.videoWidth);
+  faceCanvas.width = w;
+  faceCanvas.height = Math.round((w * video.videoHeight) / video.videoWidth);
+  faceCanvas.getContext('2d').drawImage(video, 0, 0, faceCanvas.width, faceCanvas.height);
   let res;
-  try { res = landmarker.detect(work); } catch { return null; }
-  const faces = res.faceBlendshapes || [];
-  if (!faces.length) return { faces: 0, score: 0, eyes: 0, smile: 0 };
-  let total = 0, wsum = 0, eyesMin = 1, smileAvg = 0;
-  faces.forEach((bs, i) => {
-    const c = Object.fromEntries(bs.categories.map((k) => [k.categoryName, k.score]));
-    const eyes = 1 - Math.max(c.eyeBlinkLeft ?? 0, c.eyeBlinkRight ?? 0);
-    const smile = ((c.mouthSmileLeft ?? 0) + (c.mouthSmileRight ?? 0)) / 2;
-    const lm = res.faceLandmarks[i] || [];
-    let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-    for (const p of lm) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-    const size = Math.max(0.02, (x1 - x0) * (y1 - y0));
+  try {
+    res = await faceapi
+      .detectAllFaces(faceCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 }))
+      .withFaceLandmarks().withFaceExpressions().withFaceDescriptors();
+  } catch (e) { console.warn(e); return null; }
+  const area = faceCanvas.width * faceCanvas.height;
+  const faces = res
+    .map((r) => {
+      const pts = r.landmarks.positions;
+      const ear = (eyeRatio(pts.slice(36, 42)) + eyeRatio(pts.slice(42, 48))) / 2;
+      return {
+        eyes: Math.max(0, Math.min(1, (ear - 0.17) / 0.09)),
+        smile: r.expressions.happy ?? 0,
+        size: r.detection.box.area / area,
+        desc: r.descriptor,
+      };
+    })
+    .filter((f) => f.size > 0.0015); // 너무 작은 얼굴(배경 사람)은 무시
+  if (!faces.length) return { faces: 0, score: 0, eyes: 0, smile: 0, people: [] };
+  let total = 0, wsum = 0;
+  for (const f of faces) {
     // 눈 감은 얼굴은 크게 감점
-    const s = (eyes < 0.45 ? eyes * 0.5 : eyes) * 0.75 + Math.min(1, smile * 1.3) * 0.25;
-    total += s * size; wsum += size;
-    eyesMin = Math.min(eyesMin, eyes);
-    smileAvg += smile / faces.length;
-  });
-  return { faces: faces.length, score: total / wsum, eyes: eyesMin, smile: smileAvg };
+    const sc = (f.eyes < 0.4 ? f.eyes * 0.4 : f.eyes) * 0.75 + Math.min(1, f.smile * 1.2) * 0.25;
+    total += sc * f.size; wsum += f.size;
+  }
+  return {
+    faces: faces.length,
+    score: total / wsum,
+    eyes: Math.min(...faces.map((f) => f.eyes)),
+    smile: faces.reduce((a, f) => a + f.smile, 0) / faces.length,
+    people: faces.map((f) => f.desc),
+  };
 }
+
+const descDist = (a, b) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2;
+  return Math.sqrt(s);
+};
 
 /* ---------- 분석 ---------- */
 async function analyze(file) {
@@ -252,39 +297,41 @@ async function analyze(file) {
   const useFace = $('faceMode').checked;
   if (useFace) {
     progress('얼굴 인식 준비 중…', 0, 1, '처음 한 번만 받아요');
-    await loadLandmarker();
+    await loadFaces();
   }
 
-  const step = Math.max(MIN_STEP, dur / MAX_SAMPLES);
-  const times = [];
-  for (let t = Math.min(0.05, dur / 2); t < dur - 0.02; t += step) times.push(t);
-  if (!times.length) times.push(dur / 2);
+  // 1) 2초씩 구간 나누기 (마지막 자투리가 0.7초보다 짧으면 앞 구간에 붙임)
+  const chunks = [];
+  for (let a = 0; a < dur - 0.05; a += CHUNK) chunks.push({ a, b: Math.min(dur, a + CHUNK) });
+  if (chunks.length > 1 && chunks.at(-1).b - chunks.at(-1).a < 0.7) { chunks.at(-2).b = chunks.at(-1).b; chunks.pop(); }
+  const per = Math.max(3, Math.min(PER_CHUNK, Math.floor(MAX_FRAMES / chunks.length)));
 
+  // 2) 구간마다 장면 몇 개씩 품질 측정
   const samples = [];
-  for (let i = 0; i < times.length; i++) {
-    if (state.cancelled) return;
-    await seek(times[i]);
-    const m = measure(grabFrame());
-    m.t = video.currentTime;
-    m.face = useFace ? faceScore() : null;
-    samples.push(m);
-    if (i % 3 === 0) progress('장면 분석 중…', i + 1, times.length, `${i + 1} / ${times.length} 장면`);
+  let done = 0;
+  for (let ci = 0; ci < chunks.length; ci++) {
+    const c = chunks[ci];
+    c.samples = [];
+    for (let k = 0; k < per; k++) {
+      if (state.cancelled) return;
+      await seek(c.a + ((k + 0.5) * (c.b - c.a)) / per);
+      const m = measure(grabFrame());
+      m.t = video.currentTime;
+      m.chunk = ci;
+      c.samples.push(m);
+      samples.push(m);
+      if (++done % 4 === 0) progress('구간별로 살펴보는 중…', done, chunks.length * per, `${ci + 1} / ${chunks.length} 구간 (2초씩)`);
+    }
   }
 
   // 움직임: 앞뒤 장면과 얼마나 다른지 (많이 흔들리면 흐릿할 가능성)
   samples.forEach((s, i) => {
-    const a = samples[i - 1], b = samples[i + 1];
-    const d = [a, b].filter(Boolean).map((o) => tinyDiff(s.tiny, o.tiny));
+    const d = [samples[i - 1], samples[i + 1]].filter(Boolean).map((o) => tinyDiff(s.tiny, o.tiny));
     s.motion = d.length ? Math.max(...d) : 0;
   });
+  const mv = samples.map((s) => s.motion), mlo = Math.min(...mv), mhi = Math.max(...mv);
+  samples.forEach((s) => { s.steady = mhi - mlo > 1e-9 ? 1 - (s.motion - mlo) / (mhi - mlo) : 1; });
 
-  // 영상 안에서 상대 비교로 정규화
-  const norm = (key) => {
-    const v = samples.map((s) => s[key]);
-    const lo = Math.min(...v), hi = Math.max(...v);
-    samples.forEach((s) => { s[key + 'N'] = hi - lo > 1e-9 ? (s[key] - lo) / (hi - lo) : 1; });
-  };
-  norm('motion');
   // 선명도는 찍힌 내용에 따라 크게 달라서(무늬가 많으면 높게 나옴) 두 가지를 섞음
   //  - 순위: 영상 전체에서 몇 번째로 선명한지
   //  - 같은 장면 대비: 모습이 비슷한 장면 중 가장 선명한 것과 비교 (흔들려 흐려진 장면을 잡아냄)
@@ -297,78 +344,94 @@ async function analyze(file) {
     for (const o of samples) if (o.sharp > m && sceneDist(s, o) < SAME_SCENE) m = o.sharp;
     s.sharpRel = Math.exp(s.sharp - m); // 1 = 이 장면에서 가장 선명
     s.sharpN = 0.5 * s.sharpRank + 0.5 * s.sharpRel;
+    s.quality = 0.5 * s.sharpN + 0.2 * s.exposure + 0.1 * s.contrast + 0.2 * s.steady;
   }
 
-  const faceFrames = samples.filter((s) => s.face && s.face.faces > 0).length;
-  const people = useFace && landmarker && faceFrames / samples.length > 0.25;
-  for (const s of samples) {
-    s.parts = {
-      sharp: s.sharpN,
-      exposure: s.exposure,
-      contrast: s.contrast,
-      steady: 1 - s.motionN,
-      face: people ? (s.face ? s.face.score : 0) : null,
-    };
-    s.score = people
-      ? 0.35 * s.sharpN + 0.15 * s.exposure + 0.05 * s.contrast + 0.1 * (1 - s.motionN) + 0.35 * s.parts.face
-      : 0.5 * s.sharpN + 0.2 * s.exposure + 0.1 * s.contrast + 0.2 * (1 - s.motionN);
-  }
-
-  // 다양하게 고르기
-  // 1) 못 나온 장면(최고점의 65% 미만, 어둡거나 흐린 장면)은 후보에서 뺌
-  // 2) 첫 장은 최고점. 이후로는 '품질 × 이미 고른 사진들과 다른 정도'가 가장 큰 장면을 고름
-  // 3) 이미 고른 사진과 거의 같은 장면은 아예 고르지 않음 → 겹치는 사진 대신 장 수를 줄임
-  const want = Math.min(state.count, samples.length);
-  const sorted = [...samples].sort((a, b) => b.score - a.score);
-  const top = sorted[0].score;
-  // 어둡거나 흐린 장면은 '다른 장면'이어도 후보가 될 수 없음 (영상 전체 기준 상대 비교)
+  // 3) 구간마다 후보 고르기: 어둡거나 흐린 장면은 빼고, 품질 상위 2장은 얼굴까지 확인
+  const topQ = Math.max(...samples.map((s) => s.quality));
   const maxExp = Math.max(...samples.map((s) => s.exposure));
-  const pool = sorted.filter((s) => s.score >= top * 0.6 && s.exposure >= maxExp * 0.5 && s.sharpRel >= 0.3);
-  if (!pool.length) pool.push(sorted[0]);
-
-  // 이 영상에서 '보통 장면끼리 다른 정도'를 재서 기준으로 삼음
-  const pairs = [];
-  for (let k = 0; k < 1500 && pool.length > 1; k++) {
-    const a = pool[(Math.random() * pool.length) | 0], b = pool[(Math.random() * pool.length) | 0];
-    if (a !== b) pairs.push(sceneDist(a, b));
+  // 노출은 '원래 어두운 장소'도 있어서 아주 어두운(또는 하얗게 날아간) 장면만 뺌
+  const ok = (s) => s.quality >= topQ * 0.5 && s.exposure >= Math.min(0.2, maxExp * 0.5) && s.sharpRel >= 0.3;
+  const shortlist = [];
+  for (const c of chunks) {
+    c.cands = c.samples.filter(ok).sort((x, y) => y.quality - x.quality).slice(0, faceapi ? 2 : 1);
+    shortlist.push(...c.cands);
   }
-  pairs.sort((x, y) => x - y);
-  const typical = Math.max(0.12, pairs.length ? pairs[Math.floor(pairs.length * 0.5)] : 0.3);
-  const MIN_GAP = Math.min(0.5, dur / (want * 3));  // 시간 간격 하한(초)
+  if (faceapi) {
+    for (let i = 0; i < shortlist.length; i++) {
+      if (state.cancelled) return;
+      progress('얼굴 확인 중…', i, shortlist.length, `${i + 1} / ${shortlist.length}`);
+      await seek(shortlist[i].t);
+      shortlist[i].face = await faceInfo();
+    }
+  }
+  const withFaces = shortlist.filter((s) => s.face?.faces > 0).length;
+  const people = !!faceapi && shortlist.length > 0 && withFaces / shortlist.length > 0.25;
+  for (const s of shortlist) {
+    s.score = people ? 0.6 * s.quality + 0.4 * (s.face?.score ?? 0) : s.quality;
+    s.parts = { sharp: s.sharpN, exposure: s.exposure, steady: s.steady };
+  }
+  const reps = chunks.map((c) => c.cands.sort((x, y) => y.score - x.score)[0]).filter(Boolean);
+  const skipped = chunks.length - reps.length;
 
-  const picks = [sorted[0]];
-  const minD = new Map(pool.map((c) => [c, sceneDist(c, sorted[0])]));
+  // 4) 구간 대표들 중에서 겹치지 않게 고르기
+  //  - 구도: 이미 고른 사진과 사실상 같은 구도면 고르지 않음, 다를수록 가산
+  //  - 사람: 새로운 사람이 나오면 우선, 이미 고른 사람만 나오면 나온 횟수만큼 감점
+  const want = Math.min(state.count, reps.length);
+  const picks = [];
+  const persons = []; // { desc, count }
+  const findPerson = (d) => persons.find((p) => descDist(p.desc, d) < SAME_PERSON);
+  let repeats = 0; // 이미 나온 사람이 절반 이상인 사진 수
+  let typical = 0.3;
+  if (reps.length > 1) {
+    const ds = [];
+    for (let i = 0; i < reps.length; i++) for (let j = i + 1; j < reps.length; j++) ds.push(sceneDist(reps[i], reps[j]));
+    ds.sort((x, y) => x - y);
+    typical = Math.max(0.15, ds[Math.floor(ds.length / 2)]);
+  }
+  const topS = Math.max(...reps.map((r) => r.score), 1e-6);
   while (picks.length < want) {
     let best = null, bestV = -1;
-    for (const c of pool) {
+    for (const c of reps) {
       if (picks.includes(c)) continue;
-      const d = minD.get(c);
-      if (d < NEAR_SAME || picks.some((p) => Math.abs(p.t - c.t) < MIN_GAP)) continue;
-      const v = (c.score / top) ** 2 * Math.min(1, d / typical);
+      const d = picks.length ? Math.min(...picks.map((p) => sceneDist(c, p))) : typical;
+      if (d < NEAR_SAME) continue;
+      let personF = 1;
+      const ppl = c.face?.people || [];
+      if (ppl.length && persons.length) {
+        const seen = ppl.map(findPerson);
+        if (seen.every(Boolean)) personF = REPEAT_PENALTY ** Math.min(...seen.map((p) => p.count));
+        else personF = 0.6 + 0.4 * (seen.filter((x) => !x).length / ppl.length);
+      } else if (!ppl.length && people) {
+        personF = 0.7; // 인물 영상에서 사람 없는 장면은 조금 뒤로
+      }
+      const v = (c.score / topS) ** 2 * Math.min(1, d / typical) * personF;
       if (v > bestV) { bestV = v; best = c; }
     }
     if (!best) break;
     picks.push(best);
-    for (const c of pool) minD.set(c, Math.min(minD.get(c), sceneDist(c, best)));
+    const bp = best.face?.people || [];
+    if (bp.length && bp.filter(findPerson).length >= bp.length / 2) repeats++;
+    for (const d of bp) {
+      const p = findPerson(d);
+      if (p) p.count++; else persons.push({ desc: d, count: 1 });
+    }
   }
-  const fewer = picks.length < want;
 
-  // 고른 장면 주변을 프레임 단위로 다시 살펴 가장 선명한 프레임으로 교체
+  // 5) 고른 장면 주변을 프레임 단위로 다시 살펴 가장 선명한 프레임으로 교체
   const fine = 1 / state.fps;
-  const span = Math.min(step / 2, 0.25);
+  const span = Math.min(CHUNK / per / 2, 0.2);
   for (let k = 0; k < picks.length; k++) {
     if (state.cancelled) return;
     progress('가장 선명한 프레임 찾는 중…', k, picks.length, `${k + 1} / ${picks.length}`);
     const p = picks[k];
+    const c = chunks[p.chunk];
     let best = { t: p.t, sharp: p.sharp };
-    if (span >= fine) {
-      for (let t = p.t - span; t <= p.t + span + 1e-6; t += fine) {
-        if (t < 0 || t > dur || Math.abs(t - p.t) < fine / 2) continue;
-        await seek(t);
-        const m = measure(grabFrame());
-        // 노출이 비슷하게 유지될 때만 교체
-        if (m.sharp > best.sharp && m.exposure > p.exposure - 0.1 && sceneDist(m, p) < NEAR_SAME) best = { t: video.currentTime, sharp: m.sharp };
-      }
+    for (let t = p.t - span; t <= p.t + span + 1e-6; t += fine) {
+      if (t < c.a || t > c.b || Math.abs(t - p.t) < fine / 2) continue;
+      await seek(t);
+      const m = measure(grabFrame());
+      if (m.sharp > best.sharp && m.exposure > p.exposure - 0.1 && sceneDist(m, p) < 0.06) best = { t: video.currentTime, sharp: m.sharp };
     }
     p.t = best.t;
   }
@@ -382,10 +445,14 @@ async function analyze(file) {
   }
 
   state.shots = picks.map((p) => ({ t: p.t, score: p.score, parts: p.parts, face: p.face, thumb: p.thumb, full: null }));
-  $('resultInfo').textContent =
-    `${fmtTime(dur)} 길이 영상에서 ${samples.length}개 장면을 살펴봤어요.` +
-    (fewer ? ` 서로 다른 장면이 ${picks.length}개뿐이라 겹치지 않게 ${picks.length}장만 골랐어요.` : '') +
-    (people ? ' 인물 영상이라 눈 뜬 얼굴을 우선했어요.' : useFace && landmarkerFailed ? ' (얼굴 인식을 불러오지 못해 선명도로만 골랐어요)' : '');
+  const msg = [`${fmtTime(dur)} 영상을 2초씩 ${chunks.length}개 구간으로 나눠 확인했어요.`];
+  if (skipped) msg.push(`흐리거나 어두운 구간 ${skipped}개는 뺐어요.`);
+  if (picks.length < state.count) msg.push(`구도가 겹치지 않는 장면이 ${picks.length}개라 ${picks.length}장만 골랐어요.`);
+  if (people) {
+    msg.push(`등장한 사람 약 ${persons.length}명, 같은 사람이 반복되지 않게 골랐어요.`);
+    if (repeats) msg.push(`(다른 사람이 나오는 장면이 모자라 ${repeats}장은 이미 나온 사람이 다른 구도로 나와요)`);
+  } else if (useFace && faceFailed) msg.push('(얼굴 인식을 불러오지 못해 구도로만 골랐어요)');
+  $('resultInfo').textContent = msg.join(' ');
   renderResults();
   show('stepResult');
   $('player').src = state.url;
@@ -423,7 +490,6 @@ async function toFile(shot) {
 }
 
 // claude.ai 링크 안에서는 일반 다운로드가 막혀 있어 전용 저장 기능을 씀
-const inClaude = !!window.claude?.use;
 const claudeDownloads = inClaude ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 
 async function saveBlob(blob, name) {
@@ -469,7 +535,7 @@ async function openViewer(i) {
   const pct = (v) => `${Math.round(v * 100)}`;
   $('viewerScore').textContent = p
     ? `선명도 ${pct(p.sharp)} · 노출 ${pct(p.exposure)} · 안정 ${pct(p.steady)}` +
-      (p.face != null && s.face?.faces ? ` · 눈 뜸 ${pct(s.face.eyes)} · 미소 ${pct(s.face.smile)}` : '')
+      (s.face?.faces ? ` · 얼굴 ${s.face.faces} · 눈 뜸 ${pct(s.face.eyes)} · 미소 ${pct(s.face.smile)}` : '')
     : '';
   const img = $('viewerImg');
   img.src = s.thumb;
@@ -579,13 +645,5 @@ $('btnRestart').onclick = () => {
   $('manual').open = false;
   show('stepPick');
 };
-// claude.ai 링크에서는 얼굴 인식 모델을 받을 수 없어 옵션을 숨김
-if (inClaude) {
-  $('faceMode').checked = false;
-  $('faceMode').closest('.opt').hidden = true;
-  landmarkerFailed = true;
-  landmarkerLoading = Promise.resolve(null);
-} else if ($('faceMode').checked) {
-  // 얼굴 인식 모델은 미리 받아 두면 분석이 빨리 시작됨
-  setTimeout(() => loadLandmarker(), 1500);
-}
+// 얼굴 인식 파일은 미리 받아 두면 분석이 빨리 시작됨
+if ($('faceMode').checked) setTimeout(() => loadFaces(), 1500);
