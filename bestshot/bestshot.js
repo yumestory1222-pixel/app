@@ -342,10 +342,22 @@ async function toFile(shot) {
   return new File([blob], fileName(shot), { type: 'image/jpeg' });
 }
 
-function download(url, name) {
+// claude.ai 링크 안에서는 일반 다운로드가 막혀 있어 전용 저장 기능을 씀
+const inClaude = !!window.claude?.use;
+const claudeDownloads = inClaude ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+
+async function saveBlob(blob, name) {
+  const dl = await claudeDownloads;
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); return true; }
+    catch (e) { if (e?.code !== 'declined') toast('저장하지 못했어요. 브라우저에서 열어 다시 해 보세요.'); return false; }
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return true;
 }
 
 const canShareFiles = (files) => !!(navigator.canShare && navigator.canShare({ files }));
@@ -388,19 +400,16 @@ async function openViewer(i) {
 
 $('btnClose').onclick = () => { $('viewer').hidden = true; current = -1; };
 $('btnSave').onclick = async () => {
-  const s = state.shots[current];
-  download(await fullImage(s), fileName(s));
-  toast('저장했어요');
+  const f = await toFile(state.shots[current]);
+  if (await saveBlob(f, f.name)) toast('저장했어요');
 };
 $('btnShare').onclick = async () => {
   const s = state.shots[current];
   const f = await toFile(s);
   if (canShareFiles([f])) {
-    try { await navigator.share({ files: [f] }); } catch { /* 취소 */ }
-  } else {
-    download(URL.createObjectURL(f), f.name);
-    toast('이 브라우저는 공유를 지원하지 않아 저장했어요');
+    try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
+  if (await saveBlob(f, f.name)) toast('공유를 쓸 수 없어 저장했어요');
 };
 $('btnRemove').onclick = () => {
   state.shots.splice(current, 1);
@@ -423,11 +432,13 @@ $('btnAll').onclick = async () => {
     if (mobile && canShareFiles(files)) {
       try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
-    for (const f of files) {
-      download(URL.createObjectURL(f), f.name);
-      await new Promise((r) => setTimeout(r, 350)); // 연속 다운로드 차단 방지
+    let saved = 0;
+    for (let i = 0; i < files.length; i++) {
+      btn.textContent = `저장 중 ${i + 1}/${files.length}`;
+      if (await saveBlob(files[i], files[i].name)) saved++;
+      if (!inClaude) await new Promise((r) => setTimeout(r, 350)); // 연속 다운로드 차단 방지
     }
-    toast(`${files.length}장 저장했어요`);
+    toast(`${saved}장 저장했어요`);
   } finally {
     btn.disabled = false;
     btn.textContent = label;
@@ -488,5 +499,13 @@ $('btnRestart').onclick = () => {
   $('manual').open = false;
   show('stepPick');
 };
-// 얼굴 인식 모델은 미리 받아 두면 분석이 빨리 시작됨
-if ($('faceMode').checked) setTimeout(() => loadLandmarker(), 1500);
+// claude.ai 링크에서는 얼굴 인식 모델을 받을 수 없어 옵션을 숨김
+if (inClaude) {
+  $('faceMode').checked = false;
+  $('faceMode').closest('.opt').hidden = true;
+  landmarkerFailed = true;
+  landmarkerLoading = Promise.resolve(null);
+} else if ($('faceMode').checked) {
+  // 얼굴 인식 모델은 미리 받아 두면 분석이 빨리 시작됨
+  setTimeout(() => loadLandmarker(), 1500);
+}
