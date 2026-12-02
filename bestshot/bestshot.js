@@ -8,6 +8,8 @@ const ANALYZE_W = 480;      // 분석용 프레임 가로 크기
 const MAX_SAMPLES = 300;    // 최대 샘플 수
 const MIN_STEP = 1 / 15;    // 샘플 간격 하한(초)
 const THUMB_W = 480;        // 결과 썸네일 크기
+const SAME_SCENE = 0.2;     // 장면 거리가 이보다 작으면 같은 장면 (흐린/선명한 버전 비교용)
+const NEAR_SAME = 0.16;     // 이보다 작으면 사실상 같은 사진 → 둘 다 고르지 않음
 
 const MP_VER = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
@@ -134,10 +136,35 @@ function measure(img) {
     }
   }
 
+  // 장면 모습: 16x16 밝기 구조(밝기·대비 정규화)와 4x4 색 평균. 비슷한 장면을 가려내는 데 씀
+  const G = 16, struct = new Float32Array(G * G), color = new Float32Array(48);
+  for (let by = 0; by < G; by++) {
+    for (let bx = 0; bx < G; bx++) {
+      let s = 0, c = 0;
+      const y0 = Math.floor((by * h) / G), y1 = Math.floor(((by + 1) * h) / G);
+      const x0 = Math.floor((bx * w) / G), x1 = Math.floor(((bx + 1) * w) / G);
+      for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { s += g[y * w + x]; c++; }
+      struct[by * G + bx] = s / c;
+    }
+  }
+  let sm = 0; for (const v of struct) sm += v; sm /= struct.length;
+  let sv = 0; for (const v of struct) sv += (v - sm) ** 2; const sd = Math.sqrt(sv / struct.length) || 1;
+  for (let i = 0; i < struct.length; i++) struct[i] = (struct[i] - sm) / Math.max(sd, 0.03);
+  for (let cy = 0; cy < 4; cy++) {
+    for (let cx = 0; cx < 4; cx++) {
+      let r = 0, gg = 0, b = 0, c = 0;
+      const y0 = Math.floor((cy * h) / 4), y1 = Math.floor(((cy + 1) * h) / 4);
+      const x0 = Math.floor((cx * w) / 4), x1 = Math.floor(((cx + 1) * w) / 4);
+      for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) { const q = (y * w + x) * 4; r += data[q]; gg += data[q + 1]; b += data[q + 2]; c++; }
+      const k = (cy * 4 + cx) * 3;
+      color[k] = r / c / 255; color[k + 1] = gg / c / 255; color[k + 2] = b / c / 255;
+    }
+  }
+
   const clip = (dark + bright) / n;
   let exposure = 1 - Math.min(1, Math.abs(mean - 0.5) / 0.42);
-  exposure *= 1 - Math.min(1, clip * 2.5);
-  return { sharp: Math.log(1 + lapVar * 1e4), contrast: Math.min(1, std / 0.22), exposure, tiny };
+  exposure *= 1 - Math.min(1, clip * 1.5);
+  return { sharp: Math.log(1 + lapVar * 1e4), contrast: Math.min(1, std / 0.22), exposure, tiny, struct, color };
 }
 
 const tinyDiff = (a, b) => {
@@ -145,6 +172,27 @@ const tinyDiff = (a, b) => {
   for (let i = 0; i < 64; i++) s += Math.abs(a[i] - b[i]);
   return s / 64;
 };
+
+// 두 장면이 얼마나 다른지 (0 = 같음, 1 이상 = 전혀 다름)
+// 손떨림·살짝 패닝은 같은 장면으로 보도록 1칸씩 어긋나게 맞춰 본 값 중 가장 작은 값을 씀
+function sceneDist(a, b) {
+  const G = 16;
+  let best = Infinity;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      let s = 0, c = 0;
+      for (let y = Math.max(0, dy); y < G + Math.min(0, dy); y++) {
+        for (let x = Math.max(0, dx); x < G + Math.min(0, dx); x++) {
+          s += Math.abs(a.struct[y * G + x] - b.struct[(y - dy) * G + (x - dx)]); c++;
+        }
+      }
+      best = Math.min(best, s / c);
+    }
+  }
+  let cd = 0;
+  for (let i = 0; i < 48; i++) cd += Math.abs(a.color[i] - b.color[i]);
+  return 0.6 * (best / 1.1) + 0.4 * Math.min(1, (cd / 48) * 5);
+}
 
 /* ---------- 얼굴(눈 뜸/미소) ---------- */
 function loadLandmarker() {
@@ -236,7 +284,20 @@ async function analyze(file) {
     const lo = Math.min(...v), hi = Math.max(...v);
     samples.forEach((s) => { s[key + 'N'] = hi - lo > 1e-9 ? (s[key] - lo) / (hi - lo) : 1; });
   };
-  norm('sharp'); norm('motion');
+  norm('motion');
+  // 선명도는 찍힌 내용에 따라 크게 달라서(무늬가 많으면 높게 나옴) 두 가지를 섞음
+  //  - 순위: 영상 전체에서 몇 번째로 선명한지
+  //  - 같은 장면 대비: 모습이 비슷한 장면 중 가장 선명한 것과 비교 (흔들려 흐려진 장면을 잡아냄)
+  const order = samples.map((s, i) => i).sort((a, b) => samples[a].sharp - samples[b].sharp);
+  order.forEach((idx, r) => { samples[idx].sharpRank = samples.length > 1 ? r / (samples.length - 1) : 1; });
+  for (let i = 0; i < samples.length; i++) {
+    if (i % 20 === 0) { progress('장면끼리 비교하는 중…', i, samples.length); await new Promise((r) => setTimeout(r)); }
+    const s = samples[i];
+    let m = s.sharp;
+    for (const o of samples) if (o.sharp > m && sceneDist(s, o) < SAME_SCENE) m = o.sharp;
+    s.sharpRel = Math.exp(s.sharp - m); // 1 = 이 장면에서 가장 선명
+    s.sharpN = 0.5 * s.sharpRank + 0.5 * s.sharpRel;
+  }
 
   const faceFrames = samples.filter((s) => s.face && s.face.faces > 0).length;
   const people = useFace && landmarker && faceFrames / samples.length > 0.25;
@@ -253,26 +314,44 @@ async function analyze(file) {
       : 0.5 * s.sharpN + 0.2 * s.exposure + 0.1 * s.contrast + 0.2 * (1 - s.motionN);
   }
 
-  // 점수 순으로 고르되, 시간·모습이 비슷한 장면은 건너뜀
+  // 다양하게 고르기
+  // 1) 못 나온 장면(최고점의 65% 미만, 어둡거나 흐린 장면)은 후보에서 뺌
+  // 2) 첫 장은 최고점. 이후로는 '품질 × 이미 고른 사진들과 다른 정도'가 가장 큰 장면을 고름
+  // 3) 이미 고른 사진과 거의 같은 장면은 아예 고르지 않음 → 겹치는 사진 대신 장 수를 줄임
   const want = Math.min(state.count, samples.length);
   const sorted = [...samples].sort((a, b) => b.score - a.score);
-  // 품질 하한을 먼저 지키고, 모자라면 비슷한 장면 기준을 완화한 뒤 마지막에 품질 하한을 낮춤
   const top = sorted[0].score;
-  const baseGap = Math.max(0.4, dur / (want * 2.5));
-  const rounds = [
-    [0.8, 1, 1], [0.8, 0.5, 0.5], [0.8, 0.2, 0.2],
-    [0.6, 0.5, 0.5], [0.6, 0.15, 0.1], [0, 0.1, 0],
-  ];
-  const picks = [];
-  for (const [floor, gapK, simK] of rounds) {
-    for (const s of sorted) {
-      if (picks.length >= want || s.score < top * floor) break;
-      if (picks.includes(s)) continue;
-      const close = picks.some((p) => Math.abs(p.t - s.t) < baseGap * gapK || tinyDiff(p.tiny, s.tiny) < 0.012 * simK);
-      if (!close) picks.push(s);
-    }
-    if (picks.length >= want) break;
+  // 어둡거나 흐린 장면은 '다른 장면'이어도 후보가 될 수 없음 (영상 전체 기준 상대 비교)
+  const maxExp = Math.max(...samples.map((s) => s.exposure));
+  const pool = sorted.filter((s) => s.score >= top * 0.6 && s.exposure >= maxExp * 0.5 && s.sharpRel >= 0.3);
+  if (!pool.length) pool.push(sorted[0]);
+
+  // 이 영상에서 '보통 장면끼리 다른 정도'를 재서 기준으로 삼음
+  const pairs = [];
+  for (let k = 0; k < 1500 && pool.length > 1; k++) {
+    const a = pool[(Math.random() * pool.length) | 0], b = pool[(Math.random() * pool.length) | 0];
+    if (a !== b) pairs.push(sceneDist(a, b));
   }
+  pairs.sort((x, y) => x - y);
+  const typical = Math.max(0.12, pairs.length ? pairs[Math.floor(pairs.length * 0.5)] : 0.3);
+  const MIN_GAP = Math.min(0.5, dur / (want * 3));  // 시간 간격 하한(초)
+
+  const picks = [sorted[0]];
+  const minD = new Map(pool.map((c) => [c, sceneDist(c, sorted[0])]));
+  while (picks.length < want) {
+    let best = null, bestV = -1;
+    for (const c of pool) {
+      if (picks.includes(c)) continue;
+      const d = minD.get(c);
+      if (d < NEAR_SAME || picks.some((p) => Math.abs(p.t - c.t) < MIN_GAP)) continue;
+      const v = (c.score / top) ** 2 * Math.min(1, d / typical);
+      if (v > bestV) { bestV = v; best = c; }
+    }
+    if (!best) break;
+    picks.push(best);
+    for (const c of pool) minD.set(c, Math.min(minD.get(c), sceneDist(c, best)));
+  }
+  const fewer = picks.length < want;
 
   // 고른 장면 주변을 프레임 단위로 다시 살펴 가장 선명한 프레임으로 교체
   const fine = 1 / state.fps;
@@ -288,7 +367,7 @@ async function analyze(file) {
         await seek(t);
         const m = measure(grabFrame());
         // 노출이 비슷하게 유지될 때만 교체
-        if (m.sharp > best.sharp && m.exposure > p.exposure - 0.1) best = { t: video.currentTime, sharp: m.sharp };
+        if (m.sharp > best.sharp && m.exposure > p.exposure - 0.1 && sceneDist(m, p) < NEAR_SAME) best = { t: video.currentTime, sharp: m.sharp };
       }
     }
     p.t = best.t;
@@ -305,6 +384,7 @@ async function analyze(file) {
   state.shots = picks.map((p) => ({ t: p.t, score: p.score, parts: p.parts, face: p.face, thumb: p.thumb, full: null }));
   $('resultInfo').textContent =
     `${fmtTime(dur)} 길이 영상에서 ${samples.length}개 장면을 살펴봤어요.` +
+    (fewer ? ` 서로 다른 장면이 ${picks.length}개뿐이라 겹치지 않게 ${picks.length}장만 골랐어요.` : '') +
     (people ? ' 인물 영상이라 눈 뜬 얼굴을 우선했어요.' : useFace && landmarkerFailed ? ' (얼굴 인식을 불러오지 못해 선명도로만 골랐어요)' : '');
   renderResults();
   show('stepResult');
