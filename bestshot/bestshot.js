@@ -21,10 +21,10 @@ const FACE_VER = '1.7.14';
 const FACE_BASE = window.BESTSHOT_FACE_BASE || (inClaude ? '.' : `https://cdn.jsdelivr.net/npm/@vladmandic/face-api@${FACE_VER}`);
 
 const state = {
-  file: null,
-  url: null,
+  videos: [],       // { file, url, name, w, h, dur }
+  cur: -1,          // 지금 숨은 video 요소에 열려 있는 영상 번호
   count: 6,
-  shots: [],        // { t, score, parts, thumb, full, manual }
+  shots: [],        // { vi, t, score, parts, thumb, full, manual }
   cancelled: false,
   fps: 30,
 };
@@ -76,10 +76,11 @@ async function seek(t) {
   await p;
 }
 
-async function openVideo(file) {
-  if (state.url) URL.revokeObjectURL(state.url);
-  state.url = URL.createObjectURL(file);
-  video.src = state.url;
+async function useVideo(vi) {
+  if (state.cur === vi) return;
+  const v = state.videos[vi];
+  state.cur = -1;
+  video.src = v.url;
   video.load();
   await waitEvent(video, 'loadeddata', 15000);
   if (!video.videoWidth || !isFinite(video.duration)) {
@@ -90,6 +91,8 @@ async function openVideo(file) {
   // iOS 사파리는 한 번 재생해야 seek한 프레임을 그려 줌
   try { await video.play(); } catch { /* 무시 */ }
   video.pause();
+  Object.assign(v, { w: video.videoWidth, h: video.videoHeight, dur: video.duration });
+  state.cur = vi;
 }
 
 /* ---------- 프레임 품질 측정 ---------- */
@@ -286,20 +289,10 @@ const descDist = (a, b) => {
 };
 
 /* ---------- 분석 ---------- */
-async function analyze(file) {
-  state.cancelled = false;
-  state.shots = [];
-  show('stepWork');
-  progress('영상 여는 중…', 0, 1);
-
-  await openVideo(file);
+// 영상 하나를 2초 구간으로 나눠 구간마다 후보(최대 2장)를 뽑음
+async function analyzeOne(vi, label) {
+  await useVideo(vi);
   const dur = video.duration;
-  const useFace = $('faceMode').checked;
-  if (useFace) {
-    progress('얼굴 인식 준비 중…', 0, 1, '처음 한 번만 받아요');
-    await loadFaces();
-  }
-
   // 1) 2초씩 구간 나누기 (마지막 자투리가 0.7초보다 짧으면 앞 구간에 붙임)
   const chunks = [];
   for (let a = 0; a < dur - 0.05; a += CHUNK) chunks.push({ a, b: Math.min(dur, a + CHUNK) });
@@ -313,14 +306,15 @@ async function analyze(file) {
     const c = chunks[ci];
     c.samples = [];
     for (let k = 0; k < per; k++) {
-      if (state.cancelled) return;
+      if (state.cancelled) return null;
       await seek(c.a + ((k + 0.5) * (c.b - c.a)) / per);
       const m = measure(grabFrame());
       m.t = video.currentTime;
       m.chunk = ci;
+      m.vi = vi;
       c.samples.push(m);
       samples.push(m);
-      if (++done % 4 === 0) progress('구간별로 살펴보는 중…', done, chunks.length * per, `${ci + 1} / ${chunks.length} 구간 (2초씩)`);
+      if (++done % 4 === 0) progress(`${label} 구간별로 살펴보는 중…`, done, chunks.length * per, `${ci + 1} / ${chunks.length} 구간 (2초씩)`);
     }
   }
 
@@ -333,12 +327,12 @@ async function analyze(file) {
   samples.forEach((s) => { s.steady = mhi - mlo > 1e-9 ? 1 - (s.motion - mlo) / (mhi - mlo) : 1; });
 
   // 선명도는 찍힌 내용에 따라 크게 달라서(무늬가 많으면 높게 나옴) 두 가지를 섞음
-  //  - 순위: 영상 전체에서 몇 번째로 선명한지
+  //  - 순위: 이 영상 안에서 몇 번째로 선명한지
   //  - 같은 장면 대비: 모습이 비슷한 장면 중 가장 선명한 것과 비교 (흔들려 흐려진 장면을 잡아냄)
   const order = samples.map((s, i) => i).sort((a, b) => samples[a].sharp - samples[b].sharp);
   order.forEach((idx, r) => { samples[idx].sharpRank = samples.length > 1 ? r / (samples.length - 1) : 1; });
   for (let i = 0; i < samples.length; i++) {
-    if (i % 20 === 0) { progress('장면끼리 비교하는 중…', i, samples.length); await new Promise((r) => setTimeout(r)); }
+    if (i % 20 === 0) { progress(`${label} 장면끼리 비교하는 중…`, i, samples.length); await new Promise((r) => setTimeout(r)); }
     const s = samples[i];
     let m = s.sharp;
     for (const o of samples) if (o.sharp > m && sceneDist(s, o) < SAME_SCENE) m = o.sharp;
@@ -359,22 +353,60 @@ async function analyze(file) {
   }
   if (faceapi) {
     for (let i = 0; i < shortlist.length; i++) {
-      if (state.cancelled) return;
-      progress('얼굴 확인 중…', i, shortlist.length, `${i + 1} / ${shortlist.length}`);
+      if (state.cancelled) return null;
+      progress(`${label} 얼굴 확인 중…`, i, shortlist.length, `${i + 1} / ${shortlist.length}`);
       await seek(shortlist[i].t);
       shortlist[i].face = await faceInfo();
     }
   }
+  return { chunks, shortlist, per };
+}
+
+async function analyze() {
+  state.cancelled = false;
+  state.shots = [];
+  show('stepWork');
+  progress('준비 중…', 0, 1);
+  const useFace = $('faceMode').checked;
+  if (useFace) {
+    progress('얼굴 인식 준비 중…', 0, 1, '처음 한 번만 받아요');
+    await loadFaces();
+  }
+
+  const nv = state.videos.length;
+  const results = [];
+  const failed = [];
+  for (let vi = 0; vi < nv; vi++) {
+    const label = nv > 1 ? `영상 ${vi + 1}/${nv} ·` : '';
+    progress(`${label} 영상 여는 중…`.trim(), 0, 1, state.videos[vi].name);
+    try {
+      const r = await analyzeOne(vi, label);
+      if (!r) return; // 취소
+      results[vi] = r;
+    } catch (e) {
+      console.warn(e);
+      failed.push(state.videos[vi].name);
+    }
+  }
+  if (state.cancelled) return;
+  if (!results.some(Boolean)) throw new Error(nv > 1 ? '영상을 하나도 열지 못했어요. 다른 영상으로 해 보세요.' : '이 브라우저에서 열 수 없는 영상 형식이에요.');
+
+  const shortlist = results.filter(Boolean).flatMap((r) => r.shortlist);
   const withFaces = shortlist.filter((s) => s.face?.faces > 0).length;
   const people = !!faceapi && shortlist.length > 0 && withFaces / shortlist.length > 0.25;
   for (const s of shortlist) {
     s.score = people ? 0.6 * s.quality + 0.4 * (s.face?.score ?? 0) : s.quality;
     s.parts = { sharp: s.sharpN, exposure: s.exposure, steady: s.steady };
   }
-  const reps = chunks.map((c) => c.cands.sort((x, y) => y.score - x.score)[0]).filter(Boolean);
-  const skipped = chunks.length - reps.length;
+  const reps = [];
+  let totalChunks = 0;
+  for (const r of results.filter(Boolean)) {
+    totalChunks += r.chunks.length;
+    for (const c of r.chunks) { const b = c.cands.sort((x, y) => y.score - x.score)[0]; if (b) reps.push(b); }
+  }
+  const skipped = totalChunks - reps.length;
 
-  // 4) 구간 대표들 중에서 겹치지 않게 고르기
+  // 4) 모든 영상의 구간 대표들 중에서 겹치지 않게 고르기 (영상끼리도 구도·사람이 겹치지 않게)
   //  - 구도: 이미 고른 사진과 사실상 같은 구도면 고르지 않음, 다를수록 가산
   //  - 사람: 새로운 사람이 나오면 우선, 이미 고른 사람만 나오면 나온 횟수만큼 감점
   const want = Math.min(state.count, reps.length);
@@ -418,14 +450,17 @@ async function analyze(file) {
     }
   }
 
-  // 5) 고른 장면 주변을 프레임 단위로 다시 살펴 가장 선명한 프레임으로 교체
+  // 5) 고른 장면 주변을 프레임 단위로 다시 살펴 가장 선명한 프레임으로 교체 (영상별로 모아서 처리)
   const fine = 1 / state.fps;
-  const span = Math.min(CHUNK / per / 2, 0.2);
-  for (let k = 0; k < picks.length; k++) {
+  const todo = [...picks].sort((a, b) => a.vi - b.vi || a.t - b.t);
+  for (let k = 0; k < todo.length; k++) {
     if (state.cancelled) return;
-    progress('가장 선명한 프레임 찾는 중…', k, picks.length, `${k + 1} / ${picks.length}`);
-    const p = picks[k];
-    const c = chunks[p.chunk];
+    progress('가장 선명한 프레임 찾는 중…', k, todo.length, `${k + 1} / ${todo.length}`);
+    const p = todo[k];
+    await useVideo(p.vi);
+    const r = results[p.vi];
+    const c = r.chunks[p.chunk];
+    const span = Math.min(CHUNK / r.per / 2, 0.2);
     let best = { t: p.t, sharp: p.sharp };
     for (let t = p.t - span; t <= p.t + span + 1e-6; t += fine) {
       if (t < c.a || t > c.b || Math.abs(t - p.t) < fine / 2) continue;
@@ -434,28 +469,28 @@ async function analyze(file) {
       if (m.sharp > best.sharp && m.exposure > p.exposure - 0.1 && sceneDist(m, p) < 0.06) best = { t: video.currentTime, sharp: m.sharp };
     }
     p.t = best.t;
+    await seek(p.t);
+    p.thumb = await renderBlobURL(THUMB_W, 0.85);
   }
 
   picks.sort((a, b) => b.score - a.score);
-  for (let k = 0; k < picks.length; k++) {
-    if (state.cancelled) return;
-    progress('사진 만드는 중…', k, picks.length);
-    await seek(picks[k].t);
-    picks[k].thumb = await renderBlobURL(THUMB_W, 0.85);
-  }
-
-  state.shots = picks.map((p) => ({ t: p.t, score: p.score, parts: p.parts, face: p.face, thumb: p.thumb, full: null }));
-  const msg = [`${fmtTime(dur)} 영상을 2초씩 ${chunks.length}개 구간으로 나눠 확인했어요.`];
+  state.shots = picks.map((p) => ({ vi: p.vi, t: p.t, score: p.score, parts: p.parts, face: p.face, thumb: p.thumb, full: null }));
+  const ok = results.filter(Boolean);
+  const totalDur = ok.reduce((a, r, i) => a + (r.chunks.at(-1)?.b ?? 0), 0);
+  const msg = [nv > 1
+    ? `영상 ${ok.length}개(총 ${fmtTime(totalDur)})를 2초씩 ${totalChunks}개 구간으로 나눠 확인했어요.`
+    : `${fmtTime(totalDur)} 영상을 2초씩 ${totalChunks}개 구간으로 나눠 확인했어요.`];
+  if (failed.length) msg.push(`열지 못한 영상 ${failed.length}개(${failed.join(', ')})는 뺐어요.`);
   if (skipped) msg.push(`흐리거나 어두운 구간 ${skipped}개는 뺐어요.`);
   if (picks.length < state.count) msg.push(`구도가 겹치지 않는 장면이 ${picks.length}개라 ${picks.length}장만 골랐어요.`);
   if (people) {
-    msg.push(`등장한 사람 약 ${persons.length}명, 같은 사람이 반복되지 않게 골랐어요.`);
+    msg.push(`등장한 사람 약 ${persons.length}명, ${nv > 1 ? '영상끼리도 ' : ''}같은 사람이 반복되지 않게 골랐어요.`);
     if (repeats) msg.push(`(다른 사람이 나오는 장면이 모자라 ${repeats}장은 이미 나온 사람이 다른 구도로 나와요)`);
   } else if (useFace && faceFailed) msg.push('(얼굴 인식을 불러오지 못해 구도로만 골랐어요)');
   $('resultInfo').textContent = msg.join(' ');
   renderResults();
+  setupPlayer();
   show('stepResult');
-  $('player').src = state.url;
 }
 
 /* ---------- 이미지 만들기 ---------- */
@@ -471,6 +506,7 @@ function renderBlobURL(w, quality = 0.95) {
 
 async function fullImage(shot) {
   if (!shot.full) {
+    await useVideo(shot.vi);
     await seek(shot.t);
     shot.full = await renderBlobURL(0, 0.95);
   }
@@ -478,7 +514,7 @@ async function fullImage(shot) {
 }
 
 function fileName(shot) {
-  const base = (state.file?.name || 'video').replace(/\.[^.]+$/, '').replace(/[^\w가-힣-]+/g, '_');
+  const base = (state.videos[shot.vi]?.name || 'video').replace(/\.[^.]+$/, '').replace(/[^\w가-힣-]+/g, '_');
   const ms = Math.round(shot.t * 1000).toString().padStart(6, '0');
   return `bestshot_${base}_${ms}.jpg`;
 }
@@ -512,11 +548,15 @@ const canShareFiles = (files) => !!(navigator.canShare && navigator.canShare({ f
 function renderResults() {
   const grid = $('grid');
   grid.innerHTML = '';
-  grid.style.setProperty('--ar', `${video.videoWidth}/${video.videoHeight}`);
+  const multi = state.videos.length > 1;
+  // 영상마다 비율이 다를 수 있어 첫 영상 비율로 칸을 맞추고, 사진은 칸에 맞게 잘라 보여 줌
+  const v0 = state.videos[state.shots[0]?.vi ?? 0];
+  if (v0?.w) grid.style.setProperty('--ar', `${v0.w}/${v0.h}`);
   state.shots.forEach((s, i) => {
     const b = document.createElement('button');
     b.className = 'shot';
     b.innerHTML = `<img alt="${i + 1}번째 베스트샷" src="${s.thumb}"><span class="rank">${s.manual ? '직접' : i + 1}</span>` +
+      (multi ? `<span class="tag">영상 ${s.vi + 1}</span>` : '') +
       `<span class="time">${fmtTime(s.t)}</span>`;
     b.onclick = () => openViewer(i);
     grid.appendChild(b);
@@ -530,7 +570,8 @@ async function openViewer(i) {
   current = i;
   const s = state.shots[i];
   $('viewer').hidden = false;
-  $('viewerTitle').textContent = s.manual ? `직접 고른 장면 · ${fmtTime(s.t)}` : `${i + 1}위 · ${fmtTime(s.t)}`;
+  const where = state.videos.length > 1 ? `영상 ${s.vi + 1} ` : '';
+  $('viewerTitle').textContent = s.manual ? `직접 고른 장면 · ${where}${fmtTime(s.t)}` : `${i + 1}위 · ${where}${fmtTime(s.t)}`;
   const p = s.parts;
   const pct = (v) => `${Math.round(v * 100)}`;
   $('viewerScore').textContent = p
@@ -593,6 +634,20 @@ $('btnAll').onclick = async () => {
 
 /* ---------- 직접 고르기 ---------- */
 const player = $('player');
+const playerSel = $('playerSel');
+let playerVi = 0;
+function setupPlayer() {
+  playerSel.innerHTML = '';
+  state.videos.forEach((v, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = `영상 ${i + 1} · ${v.name}`;
+    playerSel.appendChild(o);
+  });
+  playerSel.hidden = state.videos.length < 2;
+  playerVi = 0;
+  player.src = state.videos[0].url;
+}
+playerSel.onchange = () => { playerVi = Number(playerSel.value); player.src = state.videos[playerVi].url; };
 document.querySelectorAll('[data-step]').forEach((b) => {
   b.onclick = () => {
     player.pause();
@@ -602,35 +657,42 @@ document.querySelectorAll('[data-step]').forEach((b) => {
 $('btnAdd').onclick = async () => {
   player.pause();
   const t = player.currentTime;
+  await useVideo(playerVi);
   await seek(t);
   const thumb = await renderBlobURL(THUMB_W, 0.85);
-  state.shots.push({ t, score: 0, parts: null, thumb, full: null, manual: true });
+  state.shots.push({ vi: playerVi, t, score: 0, parts: null, thumb, full: null, manual: true });
   renderResults();
   toast('추가했어요');
 };
 
 /* ---------- 시작 ---------- */
-async function start(file) {
-  if (!file) return;
-  if (!file.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(file.name)) {
-    toast('동영상 파일을 골라 주세요');
-    return;
-  }
-  state.file = file;
+const isVideo = (f) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name);
+
+function clearVideos() {
+  for (const v of state.videos) URL.revokeObjectURL(v.url);
+  state.videos = [];
+  state.cur = -1;
+}
+
+async function start(fileList) {
+  const files = [...(fileList || [])].filter(isVideo);
+  if (!files.length) { if (fileList?.length) toast('동영상 파일을 골라 주세요'); return; }
+  clearVideos();
+  state.videos = files.map((file) => ({ file, url: URL.createObjectURL(file), name: file.name }));
   try {
-    await analyze(file);
+    await analyze();
   } catch (e) {
     console.error(e);
     show('stepPick');
-    toast(e.message?.startsWith('이 브라우저') ? e.message : '영상을 열지 못했어요. 다른 영상으로 해 보세요.');
+    toast(/^(이 브라우저|영상을 하나도)/.test(e.message || '') ? e.message : '영상을 열지 못했어요. 다른 영상으로 해 보세요.');
   }
 }
 
-$('file').onchange = (e) => { start(e.target.files[0]); e.target.value = ''; };
+$('file').onchange = (e) => { start(e.target.files); e.target.value = ''; };
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', (e) => start(e.dataTransfer.files[0]));
+drop.addEventListener('drop', (e) => start(e.dataTransfer.files));
 
 $('countSeg').onclick = (e) => {
   const b = e.target.closest('button');
