@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="사진 한 장을 3D로 움직이는 짧은 영상으로 바꿔 주는 무료 도구. 모든 처리는 내 기기 안에서 이루어집니다.">
+  <title>사진 → 3D 영상</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <h1>사진 → 3D 영상</h1>
+      <p class="sub">사진 한 장으로 입체감 있는 카메라 움직임 영상을 만들어요. 사진은 서버로 보내지 않고 이 기기에서만 처리돼요.</p>
+    </header>
+
+    <main id="stage">
+      <div id="viewport" hidden>
+        <canvas id="view"></canvas>
+        <button id="btnDepth" class="float-btn" aria-pressed="false">깊이 보기</button>
+      </div>
+
+      <label id="picker" class="picker">
+        <input id="file" type="file" accept="image/*" hidden>
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
+        <b>사진 고르기</b>
+        <span>여기를 누르거나 사진을 끌어다 놓으세요</span>
+      </label>
+
+      <div id="busy" hidden>
+        <p id="busyText">준비 중…</p>
+        <div class="bar"><i id="busyBar"></i></div>
+        <p id="busySub" class="muted"></p>
+      </div>
+      <div id="toast" hidden></div>
+    </main>
+
+    <footer id="panel" class="panel" hidden>
+      <div id="motions" class="chips" role="radiogroup" aria-label="카메라 움직임"></div>
+
+      <div class="row">
+        <span>움직임</span>
+        <input id="amount" type="range" min="10" max="100" value="55">
+        <output id="amountVal">55</output>
+      </div>
+      <div class="row">
+        <span>입체감</span>
+        <input id="depth" type="range" min="10" max="100" value="55">
+        <output id="depthVal">55</output>
+      </div>
+
+      <div class="opts">
+        <label>길이
+          <select id="duration">
+            <option value="3">3초</option>
+            <option value="5" selected>5초</option>
+            <option value="8">8초</option>
+            <option value="10">10초</option>
+          </select>
+        </label>
+        <label>비율
+          <select id="ratio">
+            <option value="orig" selected>원본</option>
+            <option value="0.5625">9:16 (릴스)</option>
+            <option value="1">1:1</option>
+            <option value="1.7778">16:9</option>
+          </select>
+        </label>
+        <label>화질
+          <select id="quality">
+            <option value="720">720p</option>
+            <option value="1080" selected>1080p</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="actions">
+        <label class="ghost">다른 사진<input id="file2" type="file" accept="image/*" hidden></label>
+        <button id="btnMake" class="pill">영상 만들기</button>
+      </div>
+    </footer>
+  </div>
+
+  <section id="result" class="sheet" hidden>
+    <header class="sheet-head">
+      <button id="btnResultClose" class="text-btn">뒤로</button>
+      <h2>완성된 영상</h2>
+      <span id="resultInfo" class="muted"></span>
+    </header>
+    <div class="result-body"><video id="resultVideo" playsinline loop muted autoplay controls></video></div>
+    <div class="result-actions">
+      <button id="btnShare" class="pill ghost-pill" hidden>공유</button>
+      <a id="btnSave" class="pill" download>저장</a>
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -50,6 +50,28 @@ manifest.webmanifest  홈 화면 설치 정보
 사용 가능한 값: `brightness`(밝기), `contrast`(대비), `saturation`(채도), `warmth`(색온도), `tint`(초록↔자주),
 `fade`(물빠짐), `vignette`(비네팅), `grain`(필름 입자), `mono`(흑백), `shadow`/`highlight`(어두운/밝은 부분 색감 RGB)
 
+## 사진 → 3D 영상 (`photo3d/`)
+
+사진 한 장을 넣으면 AI가 깊이(가까운 곳/먼 곳)를 분석해서, 카메라가 입체적으로 움직이는 **5초짜리 MP4 영상**을 만들어 주는 무료 웹 도구입니다.
+회원가입·서버·유료 API가 없고, 사진은 서버로 보내지 않고 **내 기기 브라우저 안에서만** 처리됩니다.
+
+- 주소: 이 저장소를 올린 사이트의 `/photo3d/` (예: `https://<아이디>.github.io/app/photo3d/`) · 로컬에서는 `npm start` 후 http://localhost:8080/photo3d/
+- 움직임: 줌 인, 원형, 좌우, 상하, 돌리 줌(배경만 멀어지는 효과), 올라가며 줌 · 움직임 세기 / 입체감 조절
+- 길이 3·5·8·10초, 비율 원본·9:16(릴스)·1:1·16:9, 화질 720p·1080p
+- 결과는 H.264 MP4(30fps). 휴대폰에서는 "공유" 버튼으로 바로 인스타그램 등에 보낼 수 있습니다.
+
+처음 한 번은 AI 모델(Depth Anything V2 Small, Apache-2.0, 약 25~50MB)을 받느라 시간이 걸리고, 그 뒤로는 브라우저에 저장된 모델을 씁니다.
+인터넷이 안 되면 간단 모드(아래쪽이 가깝다고 가정)로 만들어집니다.
+
+```
+photo3d/index.html          화면
+photo3d/app.js              사진 열기, 미리보기, 영상 만들기 흐름
+photo3d/depth.js            AI 깊이 분석 (transformers.js, WebGPU → 안 되면 WASM)
+photo3d/renderer.js         깊이로 3D 그물을 세우고 카메라를 움직여 그리는 WebGL  ← 움직임 추가는 MOTIONS + cameraAt
+photo3d/export.js           WebCodecs + mp4-muxer로 MP4 만들기 (안 되면 MediaRecorder 녹화)
+photo3d/vendor/mp4-muxer.mjs  MIT 라이선스
+```
+
 ## 앱으로 설치
 
 ### 안드로이드 APK
