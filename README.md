@@ -72,6 +72,35 @@ photo3d/export.js           WebCodecs + mp4-muxer로 MP4 만들기 (안 되면 M
 photo3d/vendor/mp4-muxer.mjs  MIT 라이선스
 ```
 
+## 2D 도면·사진 → 3D CAD (`cad3d/`)
+
+도면 이미지나 부품 사진을 올리면 윤곽을 읽어 **STEP(.stp)** · **IGES(.igs)** 솔리드 모델로 만들어 주는 무료 웹 도구입니다.
+서버·회원가입·유료 API가 없고, 파일은 **내 기기 브라우저 안에서만** 처리됩니다.
+
+- 주소: https://yumestory1222-pixel.github.io/app/cad3d/ (기본 브랜치에 올리면 GitHub Pages에 배포) · 로컬에서는 `npm start` 후 http://localhost:8080/cad3d/
+- **돌출**: 위에서 본 모양(평면도) + 두께 → 판재, 브래킷, 가스켓, 플랜지. 동그란 구멍은 정확한 원(원통면)으로 만듭니다.
+- **회전**: 옆에서 본 모양 → 축, 부싱, 풀리. 그림 가운데 선을 회전축으로 쓰고, 가운데 구멍 지름을 따로 넣을 수 있습니다.
+- 크기는 기준 치수 하나(가로/세로 전체 길이 또는 축 길이)로 맞추고, 치수 반올림(0.1 / 0.5 / 1 mm)을 고를 수 있습니다.
+- 편집 도구: 영역 선택(쓸 뷰만), 지우개(치수선·글자), 펜(끊긴 선 잇기), 되돌리기.
+- 이미지 종류(선 도면 / 채워진 모양·사진)는 자동으로 판별합니다.
+- STEP은 평면·원통·원뿔 면으로 된 솔리드(AP214)라 CAD에서 그대로 솔리드로 열립니다. IGES는 트림 NURBS 곡면 묶음이라 CAD에서 꿰매기(Knit/Sew)를 켜면 솔리드가 됩니다.
+- 예시 버튼(브래킷 도면 / 플랜지 도면 / 축 실루엣)으로 바로 시험해 볼 수 있습니다.
+
+한계: 그림 한 장으로 만들 수 있는 모양(돌출·회전)만 만듭니다. 여러 뷰를 조합한 복잡한 형상, 자유 곡면, 숨은선은 읽지 않습니다. PDF 도면은 화면을 캡처해 이미지로 올려 주세요.
+
+```
+cad3d/index.html     화면
+cad3d/app.js         이미지 열기, 편집 도구, 분석 → 미리보기 → 받기 흐름
+cad3d/pipeline.js    이미지 → 윤곽(mm) → 솔리드 (화면과 무관, 설정값 DEFAULTS)
+cad3d/trace.js       이진화(Otsu), 선 도면 안/밖 판정, 윤곽 추적, 단순화, 원 인식
+cad3d/model.js       돌출·회전 솔리드의 경계 표현(B-rep) 만들기
+cad3d/step.js        B-rep → STEP AP214
+cad3d/iges.js        B-rep → IGES 5.3 (144 트림 곡면 + 128/126 NURBS)
+cad3d/preview.js     3D 미리보기 (three.js)
+cad3d/samples.js     예시 그림
+cad3d/vendor/three-bundle.min.js  three.js r187 + OrbitControls (MIT)
+```
+
 ## 앱으로 설치
 
 ### 안드로이드 APK
