@@ -196,7 +196,7 @@ function render() {
   $('sources').innerHTML = SOURCES.map((s) => {
     const st = state.status[s.id] || {};
     const cls = st.state === 'load' ? 'load' : st.state === 'err' ? 'err' : '';
-    const val = st.state === 'ok' ? st.count : st.state === 'err' ? '실패' : '';
+    const val = st.state === 'ok' ? st.count : st.state === 'err' ? (/제한/.test(st.error) ? '잠시 후' : '실패') : '';
     return `<span class="src ${cls}" title="${esc(st.error || s.kind)}">${esc(s.name)} <i>${val}</i></span>`;
   }).join('');
 

@@ -10,6 +10,7 @@ async function getJSON(url) {
   const t = setTimeout(() => ctrl.abort(), TIMEOUT);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
+    if (res.status === 429) throw new Error('요청이 많아 잠시 제한됐어요. 1~2분 뒤 다시 찾아 주세요');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (e) {
