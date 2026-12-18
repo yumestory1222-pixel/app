@@ -91,6 +91,15 @@ export function shortTitle(s) {
   return words.slice(0, words.length > 5 ? 4 : 5).join(' ');
 }
 
+/** 봇 차단·오류 페이지 등 쓸모없는 제목인지 */
+export function isJunkTitle(title, hostname = '') {
+  const t = String(title || '').trim();
+  if (t.length < 3) return true;
+  const host = hostname.replace(/^www\./, '').split('.')[0];
+  if (host && t.toLowerCase().replace(/[^a-z0-9가-힣]/g, '') === host.toLowerCase()) return true;
+  return /^(products?|items?|shop|store|home|홈|search|검색|login|log in|sign in|로그인|error|오류|404|403|not found|page not found|페이지를 찾을 수 없|access denied|접근.*거부|just a moment|attention required|are you a robot|robot check|captcha|보안 문자|잠시만 기다려|untitled|쿠팡!?|네이버 쇼핑|amazon\.com)\b/i.test(t);
+}
+
 /** 모델 번호처럼 보이는 것 (예: MTJV3KH/A, WH-1000XM5, SM-S928N) */
 export function modelCodes(s) {
   const out = String(s || '').match(/\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]{3,}[A-Z0-9](?:\/[A-Z])?\b/g) || [];

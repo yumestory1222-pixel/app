@@ -1,7 +1,7 @@
 // 제품 2D·3D 데이터 찾기 대시보드
 import { SOURCES, externalLinks, toEnglish, hasHangul, polyhavenGltf } from './sources.js';
 import { classify, readBarcodes, lookupBarcode, nameFromFile, MODEL_EXT, extOf } from './identify.js';
-import { asUrl, classifyLink, nameFromUrl, fetchMeta, cleanTitle, shortTitle, modelCodes } from './link.js';
+import { asUrl, classifyLink, nameFromUrl, fetchMeta, cleanTitle, shortTitle, modelCodes, isJunkTitle } from './link.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -526,7 +526,7 @@ async function handleLink(u) {
   if (token !== linkToken) return;
   const metaEl = $('lMeta');
   let first = null;
-  if (meta?.title) {
+  if (meta?.title && !isJunkTitle(cleanTitle(meta.title, meta.publisher), u.hostname)) {
     const clean = cleanTitle(meta.title, meta.publisher);
     const short = shortTitle(clean);
     const codes = modelCodes(clean + ' ' + meta.description);
