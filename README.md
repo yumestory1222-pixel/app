@@ -72,6 +72,26 @@ photo3d/export.js           WebCodecs + mp4-muxer로 MP4 만들기 (안 되면 M
 photo3d/vendor/mp4-muxer.mjs  MIT 라이선스
 ```
 
+## 제품 2D·3D 데이터 찾기 (`product3d/`)
+
+제품 **이름**을 적거나, **사진·파일**을 올리면 그 제품의 3D 모델, 2D 사진, 도면·벡터·아이콘을 한 화면(대시보드)에 모아 보여 주는 무료 웹 도구입니다. 회원가입·서버·API 키가 없습니다.
+
+- 주소: https://yumestory1222-pixel.github.io/app/product3d/ (기본 브랜치에 올리면 배포) · 로컬: `npm start` 후 http://localhost:8080/product3d/
+- 바로 검색하는 곳: Sketchfab(3D), Poly Haven(3D, CC0), Wikimedia Commons(STL 3D · 사진 · SVG 도면), Openverse(사진), Iconify(SVG 아이콘)
+- 한국어 이름은 위키백과로 영어 제품명을 찾아 같이 검색합니다(예: 에어팟 → AirPods). 영어 이름은 직접 고칠 수 있어요.
+- 사진: 바코드가 있으면 제품명을 읽고(Open Food Facts), 없으면 AI(ConvNeXt-Tiny, Apache-2.0, 약 28MB, 기기 안에서 실행)가 무엇인지 추정합니다. "Google 렌즈로 찾기"로 똑같은 제품을 찾을 수 있어요.
+- 파일: GLB·glTF·STL·OBJ·PLY는 돌려 보며 크기(가로×세로×높이)를 재고 PNG(2D)로 저장 · TXT/CSV는 제품 목록으로 하나씩 검색 · 그 밖의 파일(PDF, STEP, DXF 등)은 파일 이름으로 검색
+- 대시보드: 종류별 개수, 출처별 상태, 무료 라이선스·다운로드 가능 필터, ☆ 담기 → CSV 내보내기, API가 없는 사이트(GrabCAD, TraceParts, Thingiverse, Dimensions.com, Google Patents, 네이버 쇼핑 등) 바로가기
+- 검색 결과의 라이선스는 출처가 알려 준 값입니다. 상업적으로 쓰기 전에 원본 페이지에서 꼭 확인하세요.
+
+```
+product3d/index.html   화면
+product3d/app.js       검색 흐름, 대시보드, 업로드 처리, 담기/CSV
+product3d/sources.js   검색 소스(API)와 바로가기 링크   ← 소스 추가는 SOURCES 배열
+product3d/identify.js  사진 → 제품명 (바코드, AI 인식, 파일 이름)
+product3d/viewer.js    3D 미리보기 (three.js)
+```
+
 ## 앱으로 설치
 
 ### 안드로이드 APK
