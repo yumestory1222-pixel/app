@@ -1,6 +1,7 @@
 // 제품 2D·3D 데이터 찾기 대시보드
 import { SOURCES, externalLinks, toEnglish, hasHangul, polyhavenGltf } from './sources.js';
 import { classify, readBarcodes, lookupBarcode, nameFromFile, MODEL_EXT, extOf } from './identify.js';
+import { asUrl, classifyLink, nameFromUrl, fetchMeta, cleanTitle, shortTitle, modelCodes, isJunkTitle } from './link.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -479,13 +480,86 @@ function handleOther(file) {
   if (name) search(name);
 }
 
+// ---------------- 제품 링크 ----------------
+
+let linkToken = 0;
+
+async function handleLink(u) {
+  const token = ++linkToken;
+  const href = u.href;
+  $('q').value = href;
+  const c = classifyLink(u);
+  const fname = decodeURIComponent(u.pathname.split('/').pop() || 'file');
+
+  // 3D·이미지 파일 주소면 직접 받아서 파일처럼 처리 (사이트가 허용할 때만 가능)
+  if (c.kind === 'model' || c.kind === 'image') {
+    try {
+      const res = await fetch(href);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (token !== linkToken) return;
+      const file = new File([blob], fname, { type: blob.type || (c.kind === 'image' ? `image/${c.ext}` : '') });
+      if (c.kind === 'model') return handleModel(file);
+      return c.ext === 'svg' ? handleOther(file) : handleImage(file);
+    } catch (e) {
+      console.warn('링크 파일 받기 실패', e);
+      toast('그 사이트가 파일을 직접 받는 걸 막아서, 링크 정보로 찾을게요.', 3500);
+    }
+  }
+
+  const slug = c.name || nameFromUrl(u) || (c.kind !== 'page' ? nameFromFile(fname) : null);
+  state.linkItem = c.kind === 'sketchfab' ? {
+    id: 'sf:' + c.uid, kind: '3d', source: 'Sketchfab', title: slug || 'Sketchfab 모델', page: href,
+    format: '3D', license: '', author: '',
+    thumb: '', viewer: { type: 'iframe', url: `https://sketchfab.com/models/${c.uid}/embed?autostart=1&ui_infos=0` },
+  } : null;
+
+  uploadBox(`<div class="thumb icon" id="lThumb">LINK</div>`, u.hostname.replace(/^www\./, '') + decodeURIComponent(u.pathname).slice(0, 80), `
+    ${state.linkItem ? '<div class="line"><span>3D 모델</span><button class="pill on" data-act="link3d">이 모델 돌려 보기</button></div>' : ''}
+    <div class="line" id="lMeta"><span>페이지 정보</span><span class="muted">제목·대표 이미지 가져오는 중…</span></div>
+    ${slug ? `<div class="line"><span>주소 속 이름</span>${pills([{ q: slug }])}</div>` : ''}
+    <div class="line"><span>링크</span><a class="pill" href="${esc(href)}" target="_blank" rel="noopener" style="text-decoration:none">원래 페이지 열기 ↗</a>
+      <span class="muted" style="font-size:12px">페이지 제목은 공개 미리보기 서비스(Microlink)에 링크 주소만 보내서 받아요</span></div>`);
+  if (state.linkItem) openItem(state.linkItem);
+
+  const meta = await fetchMeta(href);
+  if (token !== linkToken) return;
+  const metaEl = $('lMeta');
+  let first = null;
+  if (meta?.title && !isJunkTitle(cleanTitle(meta.title, meta.publisher), u.hostname)) {
+    const clean = cleanTitle(meta.title, meta.publisher);
+    const short = shortTitle(clean);
+    const codes = modelCodes(clean + ' ' + meta.description);
+    const cands = [{ q: short }, ...codes.map((q) => ({ q, label: `모델 번호 ${q}` }))];
+    if (clean !== short) cands.push({ q: clean.slice(0, 100), label: '전체 제목' });
+    metaEl.innerHTML = `<span>페이지 정보</span>${pills(cands)}`;
+    metaEl.insertAdjacentHTML('afterend', `<div class="line muted" style="font-size:12px">${esc(meta.title)}${meta.publisher ? ' · ' + esc(meta.publisher) : ''}</div>`);
+    if (meta.image && $('lThumb')) $('lThumb').outerHTML = `<img class="thumb" src="${esc(meta.image)}" referrerpolicy="no-referrer" alt="" onerror="this.style.opacity=.15">`;
+    if (state.linkItem && !c.name) state.linkItem.title = clean;
+    first = short;
+  } else {
+    metaEl.innerHTML = `<span>페이지 정보</span><span class="muted">페이지 정보를 못 가져왔어요${slug ? '. 주소 속 이름으로 찾을게요' : '. 위 칸에 제품 이름을 적어 주세요'}</span>`;
+  }
+  const q = first || slug;
+  if (q) { search(q); markActive(); }
+}
+
+function submitInput(text) {
+  const u = asUrl(text);
+  if (u) { handleLink(u); return; }
+  // 이름을 직접 적어 찾으면 이전 사진·파일·링크 정보는 닫기
+  linkToken++;
+  $('upload').hidden = true;
+  search(text);
+}
+
 function markActive() {
   document.querySelectorAll('#upload .pill[data-q]').forEach((p) => p.classList.toggle('on', p.dataset.q === state.orig));
 }
 
 // ---------------- 이벤트 ----------------
 
-$('searchForm').addEventListener('submit', (e) => { e.preventDefault(); search($('q').value); });
+$('searchForm').addEventListener('submit', (e) => { e.preventDefault(); submitInput($('q').value); });
 $('fileImg').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
 $('fileAny').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
 $('fFree').addEventListener('change', render);
@@ -504,6 +578,7 @@ document.addEventListener('click', (e) => {
   else if (act.dataset.act === 'view') { const it = findItem(id); if (it) openItem(it); }
   else if (act.dataset.act === 'lens') googleLens();
   else if (act.dataset.act === 'local3d') openLocalModel();
+  else if (act.dataset.act === 'link3d' && state.linkItem) openItem(state.linkItem);
 });
 
 // 끌어다 놓기 · 붙여넣기
@@ -516,13 +591,16 @@ addEventListener('drop', (e) => {
   dragDepth = 0;
   document.body.classList.remove('drag');
   if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
-  else { const t = e.dataTransfer.getData('text'); if (t) search(t); }
+  else { const t = e.dataTransfer.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#')) || e.dataTransfer.getData('text'); if (t) submitInput(t); }
 });
 addEventListener('paste', (e) => {
   const files = [...(e.clipboardData?.files || [])];
-  if (files.length && !(e.target instanceof HTMLInputElement && !files.length)) { e.preventDefault(); handleFiles(files); }
+  if (files.length) { e.preventDefault(); handleFiles(files); return; }
+  // 링크를 붙여넣으면 바로 찾기 (다른 입력칸에 붙여넣을 때는 그대로)
+  const t = e.clipboardData?.getData('text') || '';
+  if (asUrl(t) && (e.target === $('q') || !(e.target instanceof HTMLInputElement))) { e.preventDefault(); handleLink(asUrl(t)); }
 });
 
 renderRecent();
 const initial = new URLSearchParams(location.search).get('q');
-if (initial) search(initial);
+if (initial) submitInput(initial);
