@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="description" content="제품 이름, 사진, 파일을 넣으면 그 제품의 2D 이미지·도면과 3D 모델을 한 번에 찾아 주는 무료 대시보드">
+  <title>제품 2D·3D 데이터 찾기</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div>
+        <h1>제품 2D·3D 데이터 찾기</h1>
+        <p class="sub">제품 이름을 적거나, 사진·파일을 올리면 공개된 3D 모델, 사진, 도면·벡터를 한 번에 찾아 드려요. 사진은 서버로 보내지 않고 이 기기에서 분석해요.</p>
+      </div>
+      <a class="toplink" href="../photo3d/">사진 → 3D 영상 ›</a>
+    </header>
+
+    <section id="input" class="card input">
+      <form id="searchForm" class="search" autocomplete="off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" enterkeyhint="search" placeholder="제품 이름 (예: 에어팟 프로, 아두이노 우노, IKEA chair)" aria-label="제품 이름">
+        <button type="submit" class="primary">찾기</button>
+      </form>
+      <div class="uploads">
+        <label class="btn"><input id="fileImg" type="file" accept="image/*" hidden>
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>사진 올리기</label>
+        <label class="btn"><input id="fileAny" type="file" multiple hidden accept="image/*,.glb,.gltf,.stl,.obj,.ply,.txt,.csv,.pdf,.svg,.step,.stp,.dxf,.dwg,.docx,.xlsx">
+          <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>파일 올리기</label>
+        <span class="muted hint">끌어다 놓기 · Ctrl+V 붙여넣기도 돼요 · 3D 파일(GLB·STL·OBJ·PLY)은 바로 미리보기 · TXT/CSV는 제품 목록으로</span>
+      </div>
+
+      <div id="upload" class="upload" hidden></div>
+      <div id="queryBar" class="querybar" hidden></div>
+      <div id="recent" class="recent"></div>
+    </section>
+
+    <section id="dash" hidden>
+      <div class="kpis">
+        <div class="kpi"><span>3D 모델</span><b id="k3d">0</b><small id="k3dSub">개</small></div>
+        <div class="kpi"><span>2D 사진</span><b id="k2d">0</b><small>개</small></div>
+        <div class="kpi"><span>도면·벡터·아이콘</span><b id="kvec">0</b><small>개</small></div>
+        <div class="kpi"><span>바로 받을 수 있는 파일</span><b id="kdl">0</b><small id="kdlSub">그중 무료 라이선스 0</small></div>
+      </div>
+      <div id="sources" class="sources" aria-label="출처별 검색 상태"></div>
+
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="all" class="active">전체</button>
+        <button role="tab" data-tab="3d">3D 모델</button>
+        <button role="tab" data-tab="2d">2D 사진</button>
+        <button role="tab" data-tab="vector">도면·벡터</button>
+        <button role="tab" data-tab="links">더 찾아볼 곳</button>
+        <button role="tab" data-tab="saved">담은 항목 <i id="savedCount">0</i></button>
+      </nav>
+      <div class="filters">
+        <label><input id="fFree" type="checkbox"> 무료 라이선스만 (CC0·CC BY·공개)</label>
+        <label><input id="fDl" type="checkbox"> 다운로드 가능만</label>
+        <span class="spacer"></span>
+        <button id="exportBtn" class="ghost" hidden>담은 항목 CSV로 받기</button>
+      </div>
+
+      <section id="results"></section>
+    </section>
+
+    <section id="empty" class="empty">
+      <p>이렇게 찾아보세요</p>
+      <div class="examples">
+        <button data-q="의자">의자</button>
+        <button data-q="에어팟">에어팟</button>
+        <button data-q="Arduino Uno">Arduino Uno</button>
+        <button data-q="커피 머그컵">커피 머그컵</button>
+        <button data-q="운동화">운동화</button>
+        <button data-q="drill">drill</button>
+      </div>
+      <ul class="how">
+        <li><b>이름</b> 한국어로 적으면 영어 제품명도 자동으로 찾아 같이 검색해요.</li>
+        <li><b>사진</b> AI가 무엇인지 추정하고, 바코드가 있으면 제품명을 읽어요. Google 렌즈로 똑같은 제품 찾기도 바로 열 수 있어요.</li>
+        <li><b>파일</b> 3D 파일은 돌려 보며 크기를 재고, 파일 이름으로 비슷한 데이터를 찾아요. TXT·CSV에 제품을 한 줄씩 적으면 목록으로 하나씩 검색할 수 있어요.</li>
+      </ul>
+    </section>
+  </div>
+
+  <dialog id="viewer">
+    <div class="vhead">
+      <div><b id="vTitle"></b><small id="vMeta" class="muted"></small></div>
+      <button id="vClose" class="ghost" aria-label="닫기">닫기 ✕</button>
+    </div>
+    <div class="vbody">
+      <canvas id="vCanvas"></canvas>
+      <iframe id="vFrame" title="3D 보기" allow="autoplay; fullscreen; xr-spatial-tracking" hidden></iframe>
+      <img id="vImg" alt="" hidden>
+      <div id="vBusy" class="vbusy" hidden>불러오는 중…</div>
+    </div>
+    <div class="vfoot" id="vFoot"></div>
+  </dialog>
+
+  <div id="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
