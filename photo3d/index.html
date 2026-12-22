@@ -38,7 +38,15 @@
     </main>
 
     <footer id="panel" class="panel" hidden>
-      <div id="motions" class="chips" role="radiogroup" aria-label="카메라 움직임"></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="motion" role="tab">카메라</button>
+        <button class="tab" data-tab="effect" role="tab">효과 <i id="fxCount"></i></button>
+        <button class="tab" data-tab="grade" role="tab">색감</button>
+        <button id="btnRandom" class="tab-random" aria-label="랜덤 조합">🎲 랜덤</button>
+      </div>
+      <div id="motions" class="chips" data-panel="motion" role="radiogroup" aria-label="카메라 움직임"></div>
+      <div id="effects" class="chips" data-panel="effect" hidden aria-label="효과 (여러 개 함께 고를 수 있어요)"></div>
+      <div id="grades" class="chips" data-panel="grade" hidden role="radiogroup" aria-label="색감"></div>
 
       <div class="row">
         <span>움직임</span>

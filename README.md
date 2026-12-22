@@ -56,7 +56,9 @@ manifest.webmanifest  홈 화면 설치 정보
 회원가입·서버·유료 API가 없고, 사진은 서버로 보내지 않고 **내 기기 브라우저 안에서만** 처리됩니다.
 
 - 주소: https://yumestory1222-pixel.github.io/app/photo3d/ (기본 브랜치에 올리면 GitHub Pages에 자동 배포) · 로컬에서는 `npm start` 후 http://localhost:8080/photo3d/
-- 움직임: 줌 인, 원형, 좌우, 상하, 돌리 줌(배경만 멀어지는 효과), 올라가며 줌 · 움직임 세기 / 입체감 조절
+- 카메라(14): 줌 인, 줌 아웃, 줌 인·아웃, 원형, 좌우, 상하, 옆으로 이동, 호 그리기, 나선, 돌리 줌(배경만 멀어지는 효과), 올라가며 줌, 내려오며 줌, 회전 줌, 핸드헬드 · 움직임 세기 / 입체감 조절
+- 효과(10, 묶음마다 하나씩 함께 쓰기 가능): 렌즈(아웃포커스, 초점 이동, 몽환 빛번짐) · 공기(안개, 빛 스캔) · 3D 입자(눈, 비, 꽃잎, 빛망울, 반딧불 — 주인공 뒤 입자는 가려짐)
+- 색감(9): 원본, 시네마(레터박스), 필름, 선명, 노을, 새벽, 파스텔, 흑백, 레트로 · 🎲 랜덤 조합 버튼
 - 길이 3·5·8·10초, 비율 원본·9:16(릴스)·1:1·16:9, 화질 720p·1080p
 - 결과는 H.264 MP4(30fps). 휴대폰에서는 "공유" 버튼으로 바로 인스타그램 등에 보낼 수 있습니다.
 
@@ -67,7 +69,7 @@ manifest.webmanifest  홈 화면 설치 정보
 photo3d/index.html          화면
 photo3d/app.js              사진 열기, 미리보기, 영상 만들기 흐름
 photo3d/depth.js            AI 깊이 분석 (transformers.js, WebGPU → 안 되면 WASM)
-photo3d/renderer.js         깊이로 3D 그물을 세우고 카메라를 움직여 그리는 WebGL  ← 움직임 추가는 MOTIONS + cameraAt
+photo3d/renderer.js         깊이로 3D 그물을 세우고 카메라를 움직여 그리는 WebGL  ← 움직임은 MOTIONS + cameraAt, 효과는 EFFECTS/PARTICLES, 색감은 GRADES
 photo3d/export.js           WebCodecs + mp4-muxer로 MP4 만들기 (안 되면 MediaRecorder 녹화)
 photo3d/vendor/mp4-muxer.mjs  MIT 라이선스
 ```

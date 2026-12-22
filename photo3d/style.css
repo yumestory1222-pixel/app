@@ -46,6 +46,12 @@ svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width:
   padding: 7px 14px; border-radius: 12px; font-size: 13px; text-align: center; z-index: 6; }
 
 .panel { background: var(--panel); padding: 10px 0 calc(env(safe-area-inset-bottom) + 14px); border-radius: 16px 16px 0 0; }
+.tabs { display: flex; align-items: center; gap: 18px; padding: 0 16px 8px; }
+.tab { font-size: 14px; color: var(--muted); padding: 4px 2px; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--fg); border-color: var(--accent); font-weight: 700; }
+.tab i { font-style: normal; font-size: 11px; color: #000; background: var(--accent); border-radius: 99px; padding: 0 6px; margin-left: 2px; }
+.tab i:empty { display: none; }
+.tab-random { margin-left: auto; font-size: 13px; background: var(--chip); padding: 5px 12px; border-radius: 99px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 10px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; font-size: 13px; padding: 7px 14px; border-radius: 99px; background: var(--chip); color: var(--muted); }
