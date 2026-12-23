@@ -1,8 +1,9 @@
 // 네트워크 우선: 온라인이면 항상 최신 파일, 오프라인일 때만 저장된 파일을 사용합니다.
-const VERSION = 'gudo-v3';
+const VERSION = 'gudo-v4';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/filters.js', 'js/guides.js', 'js/store.js',
+  'bestshot/', 'bestshot/index.html', 'bestshot/bestshot.css', 'bestshot/bestshot.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 self.addEventListener('install', (e) => {
