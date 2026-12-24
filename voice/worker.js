@@ -1,5 +1,6 @@
 // 음성 합성 워커: 모델 내려받기·보관, 합성, MP3 만들기. (화면이 멈추지 않도록 따로 실행)
 import { Engine, trim } from './engine.js';
+import { speedUp } from './audio.js';
 import { Cloner, RATE, BASE_PITCH, cleanReference, pitch, resample } from './clone.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
@@ -120,6 +121,9 @@ async function load(id, voice) {
   current.styles[voice] ??= current.engine.makeStyle(await getJSON(`${MODELS[id].base}voice_styles/${voice}.json`));
 }
 
+// 모델에게 이보다 빨리 읽히면 말을 빠뜨려서, 나머지는 만든 뒤에 빨리 감음
+const MAX_SPEED = 1.15;
+
 // 높이를 너무 많이 옮기면 어색해져서 제한
 const shiftFor = (f0, voice) => Math.max(0.8, Math.min(1.25, f0 / BASE_PITCH[voice]));
 
@@ -147,7 +151,8 @@ const handlers = {
     await load(model, voice);
     // 높이를 q배로 옮길 만큼 천천히 읽힌 뒤 빠르게 감으면, 길이는 그대로고 높이만 바뀜
     const q = clone ? shiftFor(clone.f0, voice) : tone?.pitch ?? 1, share = clone ? 0.5 : 1;
-    let wav = await current.engine.speak(text, { lang, steps, speed: (speed * (tone?.pace ?? 1)) / q, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p: p * share }) });
+    const want = (speed * (tone?.pace ?? 1)) / q, spoken = Math.min(want, MAX_SPEED);
+    let wav = await current.engine.speak(text, { lang, steps, speed: spoken, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p: p * share }) });
     const rate = current.engine.sampleRate;
     if (clone && wav) {
       const src = resample(wav, RATE / rate / q);
@@ -156,6 +161,7 @@ const handlers = {
       wav = trim(matchLevel(resample(out, rate / RATE), wav), rate);
     }
     if (tone && wav) wav = trim(resample(wav, 1 / q), rate);
+    if (wav) wav = speedUp(wav, want / spoken, rate);
     return { wav, rate };
   },
   /** 올린 음성(22.05kHz 모노) → 목소리 정보. 원본 음성은 보관하지 않음 */
