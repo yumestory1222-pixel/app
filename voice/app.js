@@ -8,7 +8,7 @@ const VOICES = [
 ];
 // 기본 목소리를 다듬은 캐릭터 목소리. pitch: 높이 배수, pace: 말 빠르기 배수   ← 추가는 여기에
 const CHARACTERS = [
-  { id: 'beast', name: '야수', desc: '낮고 진중한 남자', base: 'M5', pitch: 0.87, pace: 1.2 },
+  { id: 'beast', name: '야수', desc: '낮고 진중한 남자', base: 'M5', pitch: 0.92, pace: 1.2 },
 ];
 const SAMPLE = '안녕하세요. 저는 대본을 읽어 드리는 AI 목소리입니다.\n\n글을 여기에 붙여 넣고 아래 버튼을 눌러 보세요. 문장마다 따로 만들어서, 어색한 문장만 다시 만들 수도 있어요!';
 
