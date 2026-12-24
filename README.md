@@ -124,6 +124,27 @@ product3d/link.js      링크 → 제품명 (주소 속 이름, 페이지 제목
 product3d/viewer.js    3D 미리보기 (three.js)
 ```
 
+## 글 → AI 목소리 (`voice/`)
+
+대본을 넣으면 AI 목소리로 읽어 **MP3 · WAV · 자막(SRT)** 으로 저장하는 무료 웹 도구입니다. 회원가입·서버·API 키가 없고, 대본은 **내 기기 브라우저 안에서만** 처리됩니다.
+
+- 주소: https://yumestory1222-pixel.github.io/app/voice/ (기본 브랜치에 올리면 배포) · 로컬: `npm start` 후 http://localhost:8080/voice/
+- 목소리 10가지(여성 5, 남성 5), 빠르기, 문장 사이 쉼, 언어 8가지(한국어·영어·일본어 등)
+- 문장마다 따로 만들어서 어색한 문장만 ↻ 로 다시 만들 수 있고, 대본을 고치면 바뀐 문장만 새로 만듭니다.
+- 한국어 숫자는 읽는 대로 풀어 줍니다(3명 → 세 명, 7:30 → 일곱시 삼십분, 12,900원 → 만이천구백원).
+- AI 모델은 처음 한 번만 받습니다. **정확**(Supertonic 3 int8, 144MB)이 기본이고, **빠름**(Supertonic 2, 263MB)은 더 빠르지만 가끔 단어를 빠뜨립니다.
+- 모델 라이선스(OpenRAIL-M)에 따라, 만든 음성을 공개할 때는 **AI 음성임을 표시**해야 하고 사칭·기만에 쓸 수 없습니다.
+
+```
+voice/index.html   화면
+voice/app.js       대본·설정, 만들기 흐름, 문장별 다시 만들기, 저장
+voice/text.js      문장 나누기, 한국어 숫자·단위 읽기   ← 단위 추가는 UNITS / COUNTERS 배열
+voice/engine.js    Supertonic 합성 (onnxruntime-web)
+voice/worker.js    모델 받기·보관, 합성, MP3 변환(lamejs)   ← 모델 주소는 MODELS
+voice/audio.js     문장 잇기, WAV·SRT
+voice/sw.js        CPU 여러 코어를 쓰기 위한 COOP/COEP 헤더, 오프라인 캐시
+```
+
 ## 앱으로 설치
 
 ### 안드로이드 APK
