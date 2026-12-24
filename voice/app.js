@@ -10,6 +10,7 @@ const SAMPLE = '안녕하세요. 저는 대본을 읽어 드리는 AI 목소리�
 
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map((n) => [n.id, n]));
 const saved = JSON.parse(localStorage.getItem('voice') || '{}');
+const mine = loadMine(); // 올린 목소리 [{ id, name, seconds, f0, base, se }]
 const state = { voice: 'F1', items: [], marks: [], wav: null, rate: 44100, running: false, stop: false, url: null, mp3: null };
 const made = new Map(); // 같은 문장·설정은 다시 만들지 않음 (키 → 파형)
 
@@ -54,7 +55,8 @@ el.lang.innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.name}</option>
 el.voices.innerHTML = VOICES.map(([id, name, tone]) => `<button class="voice" role="radio" data-id="${id}">${name}<small>${tone}</small></button>`).join('');
 el.script.value = saved.script ?? SAMPLE;
 for (const k of ['speed', 'gap', 'steps', 'model', 'lang']) if (saved[k]) { el[k].value = saved[k]; if (!el[k].value) el[k].selectedIndex = 0; }
-pickVoice(VOICES.some((v) => v[0] === saved.voice) ? saved.voice : 'F1');
+renderMine();
+pickVoice(VOICES.some((v) => v[0] === saved.voice) || mine.some((m) => m.id === saved.voice) ? saved.voice : 'F1');
 
 function save() {
   const s = { script: el.script.value, voice: state.voice };
@@ -63,7 +65,7 @@ function save() {
 }
 function pickVoice(id) {
   state.voice = id;
-  for (const b of el.voices.children) { const on = b.dataset.id === id; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); }
+  for (const b of document.querySelectorAll('.voice')) { const on = b.dataset.id === id; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); }
 }
 function refresh() {
   el.speedVal.textContent = `${Number(el.speed.value).toFixed(2)}배`;
@@ -82,9 +84,67 @@ for (const k of ['script', 'speed', 'gap', 'steps', 'model', 'lang']) el[k].addE
 el.gap.addEventListener('change', () => { if (state.items.length && !state.running) build(true); }); // 쉼은 다시 합성할 필요 없음
 el.btnClear.addEventListener('click', () => { el.script.value = ''; refresh(); save(); el.script.focus(); });
 
+// ---- 올린 목소리 ----
+function loadMine() { try { return JSON.parse(localStorage.getItem('voice-mine')) || []; } catch { return []; } }
+function saveMine() { try { localStorage.setItem('voice-mine', JSON.stringify(mine)); } catch { toast('저장 공간이 없어 이 목소리는 창을 닫으면 사라져요.'); } }
+function renderMine() {
+  el.mine.replaceChildren(...mine.map((m) => {
+    const row = document.createElement('div'); row.className = 'my';
+    const b = document.createElement('button'); b.className = 'voice'; b.dataset.id = m.id;
+    b.setAttribute('role', 'radio');
+    const name = document.createElement('span'); name.textContent = m.name;
+    const info = document.createElement('small'); info.textContent = `올린 음성 ${Math.round(m.seconds)}초로 만듦`;
+    b.append(name, info);
+    b.onclick = () => { pickVoice(m.id); save(); };
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '삭제'; del.setAttribute('aria-label', `${m.name} 삭제`);
+    del.onclick = () => {
+      if (state.running || !confirm(`'${m.name}' 목소리를 지울까요?`)) return;
+      mine.splice(mine.indexOf(m), 1); saveMine(); renderMine();
+      pickVoice(state.voice === m.id ? 'F1' : state.voice); save();
+    };
+    row.append(b, del);
+    return row;
+  }));
+}
+el.btnAdd.onclick = () => { if (state.running) return; el.agree.checked = false; el.btnPick.disabled = true; el.consent.showModal(); };
+el.agree.onchange = () => { el.btnPick.disabled = !el.agree.checked; };
+el.btnPick.onclick = () => { el.file.value = ''; el.file.click(); };
+el.file.onchange = () => { const f = el.file.files[0]; el.consent.close(); if (f) enroll(f); };
+
+async function decode(file) { // 어떤 형식이든 22.05kHz 모노로. 앞 3분만 씀
+  const RATE = 22050;
+  const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await file.arrayBuffer());
+  const wav = new Float32Array(Math.min(audio.length, RATE * 180));
+  for (let c = 0; c < audio.numberOfChannels; c++) { const d = audio.getChannelData(c); for (let i = 0; i < wav.length; i++) wav[i] += d[i] / audio.numberOfChannels; }
+  return wav;
+}
+
+async function enroll(file) {
+  if (file.size > 300e6) { toast('파일이 너무 커요. 말하는 부분만 잘라서 올려 주세요.'); return; }
+  state.running = true; el.btnMake.disabled = true; el.btnAdd.disabled = true;
+  el.busy.hidden = false; el.busyText.textContent = '올린 음성 듣는 중…'; el.busySub.textContent = ''; bar(0);
+  let msg;
+  try {
+    let wav;
+    try { wav = await decode(file); } catch { throw new Error('decode'); }
+    const r = await call('enroll', { wav });
+    if (r.problem === 'short') msg = `말소리가 ${Math.floor(r.seconds)}초뿐이에요. 5초 이상(10~40초 추천) 말하는 음성을 올려 주세요.`;
+    else if (r.problem) msg = '사람 목소리를 찾지 못했어요. 배경 음악 없이 말하는 음성을 올려 주세요.';
+    else {
+      const m = { id: `my-${Date.now()}`, name: file.name.replace(/\.[^.]+$/, '').slice(0, 30) || '내 목소리', seconds: r.seconds, f0: r.f0, base: r.base, se: r.se };
+      mine.push(m); saveMine(); renderMine(); pickVoice(m.id); save();
+      msg = '목소리를 추가했어요. 이제 "목소리 만들기"를 눌러 보세요.';
+    }
+  } catch (e) { console.error(e); msg = e.message === 'decode' ? '이 파일의 소리를 읽을 수 없어요. MP3, M4A, WAV로 올려 주세요.' : explain(e); }
+  state.running = false; el.btnMake.disabled = false; el.btnAdd.disabled = false; el.busy.hidden = true;
+  toast(msg, 6000);
+}
+
 // ---- 만들기 ----
-const settings = () => ({ model: el.model.value, voice: state.voice, lang: el.lang.value, steps: Number(el.steps.value), speed: Number(el.speed.value) * 1.05 });
-const keyOf = (text, s) => JSON.stringify([text, s]);
+const voiceName = (s) => (s.clone ? s.clone.name : VOICES.find((v) => v[0] === s.voice)[1]);
+const picked = () => { const m = mine.find((v) => v.id === state.voice); return m ? { voice: m.base, clone: m } : { voice: state.voice }; };
+const settings = () => ({ model: el.model.value, ...picked(), lang: el.lang.value, steps: Number(el.steps.value), speed: Number(el.speed.value) * 1.05 });
+const keyOf = (text, s) => JSON.stringify([text, { ...s, clone: s.clone?.id }]);
 
 el.btnMake.addEventListener('click', () => {
   if (state.running) { state.stop = true; el.btnMake.disabled = true; el.btnMake.textContent = '멈추는 중…'; return; }
@@ -150,7 +210,7 @@ function build(keepPosition = false, startLine = 0) {
   state.url = URL.createObjectURL(toWav(wav, state.rate));
   el.player.src = state.url;
   if (line) el.player.currentTime = marks[line].start;
-  el.resultInfo.textContent = `${VOICES.find((v) => v[0] === state.items[0].s.voice)[1]} · ${time(Math.round(wav.length / state.rate))}`;
+  el.resultInfo.textContent = `${voiceName(state.items[0].s)} · ${time(Math.round(wav.length / state.rate))}`;
   el.lines.replaceChildren(...state.items.map((it, i) => {
     const li = document.createElement('li');
     const say = document.createElement('button'); say.className = 'say'; say.textContent = it.text;

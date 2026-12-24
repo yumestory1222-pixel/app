@@ -1,5 +1,6 @@
 // 음성 합성 워커: 모델 내려받기·보관, 합성, MP3 만들기. (화면이 멈추지 않도록 따로 실행)
-import { Engine } from './engine.js';
+import { Engine, trim } from './engine.js';
+import { Cloner, RATE, BASE_PITCH, cleanReference, pitch, resample } from './clone.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const LAME = 'https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/+esm';
@@ -30,8 +31,13 @@ const MODELS = {
   },
 };
 
+// 음색 변환기 OpenVoice V2 (MIT) int8
+const OV = `${HF}moonbox-dev/OpenVoiceV2-ONNX/resolve/1be2e319a10a88ff2d268eb1ec2977740df729f2/int8/`;
+const CLONE_FILES = { ref_encoder: [`${OV}ref_encoder.onnx`, 836521], converter: [`${OV}converter.onnx`, 32664984] };
+
 const CACHE = 'voice-models-v1';
 let current = null; // { id, engine, styles }
+let cloner = null;
 
 const openCache = () => caches.open(CACHE).catch(() => null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,23 +87,48 @@ async function getFile(url, size, onBytes) {
   return buf;
 }
 
+async function getOrt() {
+  const ort = await import(`${ORT}ort.wasm.min.mjs`);
+  ort.env.wasm.wasmPaths = ORT;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, navigator.hardwareConcurrency || 1)) : 1;
+  return ort;
+}
+
+async function getSessions(ort, files) {
+  const total = Object.values(files).reduce((a, f) => a + f[1], 0), sessions = {};
+  let got = 0, last = 0;
+  const onBytes = (n) => { got += n; const now = Date.now(); if (now - last > 100 || got === total) { last = now; postMessage({ type: 'progress', got, total }); } };
+  for (const [name, [url, size]] of Object.entries(files)) { // 메모리를 아끼려고 하나씩
+    sessions[name] = await ort.InferenceSession.create(await getFile(url, size, onBytes), { executionProviders: ['wasm'] });
+  }
+  return sessions;
+}
+
+async function loadCloner() {
+  if (!cloner) { const ort = await getOrt(); cloner = new Cloner(ort, await getSessions(ort, CLONE_FILES)); }
+  return cloner;
+}
+
 async function load(id, voice) {
   if (current?.id !== id) {
     if (current) { for (const s of Object.values(current.engine.s)) await s.release(); current = null; }
-    const m = MODELS[id], total = Object.values(m.files).reduce((a, f) => a + f[1], 0);
-    let got = 0, last = 0;
-    const onBytes = (n) => { got += n; const now = Date.now(); if (now - last > 100 || got === total) { last = now; postMessage({ type: 'progress', got, total }); } };
-    const ort = await import(`${ORT}ort.wasm.min.mjs`);
-    ort.env.wasm.wasmPaths = ORT;
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, navigator.hardwareConcurrency || 1)) : 1;
+    const m = MODELS[id], ort = await getOrt();
     const [cfg, indexer] = await Promise.all([getJSON(`${m.base}onnx/tts.json`), getJSON(`${m.base}onnx/unicode_indexer.json`)]);
-    const sessions = {};
-    for (const [name, [url, size]] of Object.entries(m.files)) { // 메모리를 아끼려고 하나씩
-      sessions[name] = await ort.InferenceSession.create(await getFile(url, size, onBytes), { executionProviders: ['wasm'] });
-    }
+    const sessions = await getSessions(ort, m.files);
     current = { id, engine: new Engine(ort, sessions, cfg, indexer), styles: {} };
   }
   current.styles[voice] ??= current.engine.makeStyle(await getJSON(`${MODELS[id].base}voice_styles/${voice}.json`));
+}
+
+// 높이를 너무 많이 옮기면 어색해져서 제한
+const shiftFor = (f0, voice) => Math.max(0.8, Math.min(1.25, f0 / BASE_PITCH[voice]));
+
+function matchLevel(wav, like) {
+  const rms = (x) => { let s = 0; for (const v of x) s += v * v; return Math.sqrt(s / x.length); };
+  let peak = 0;
+  for (const v of wav) peak = Math.max(peak, Math.abs(v));
+  const g = Math.min(rms(like) / (rms(wav) || 1), 0.97 / (peak || 1));
+  return wav.map((v) => v * g);
 }
 
 async function toMp3(wav, rate) {
@@ -111,10 +142,29 @@ async function toMp3(wav, rate) {
 }
 
 const handlers = {
-  async speak({ model, voice, text, lang, steps, speed }) {
+  async speak({ model, voice, text, lang, steps, speed, clone }) {
+    if (clone) await loadCloner();
     await load(model, voice);
-    const wav = await current.engine.speak(text, { lang, steps, speed, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p }) });
-    return { wav, rate: current.engine.sampleRate };
+    // 올린 목소리: 높이를 q배로 옮길 만큼 천천히 읽힌 뒤 빠르게 감으면, 길이는 그대로고 높이만 바뀜
+    const q = clone ? shiftFor(clone.f0, voice) : 1, share = clone ? 0.5 : 1;
+    let wav = await current.engine.speak(text, { lang, steps, speed: speed / q, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p: p * share }) });
+    const rate = current.engine.sampleRate;
+    if (clone && wav) {
+      const src = resample(wav, RATE / rate / q);
+      const out = await cloner.convert(src, await cloner.embed(src), clone.se);
+      if (!out.every(Number.isFinite)) throw new Error('음성 계산 결과가 올바르지 않아요');
+      wav = trim(matchLevel(resample(out, rate / RATE), wav), rate);
+    }
+    return { wav, rate };
+  },
+  /** 올린 음성(22.05kHz 모노) → 목소리 정보. 원본 음성은 보관하지 않음 */
+  async enroll({ wav }) {
+    const ref = cleanReference(wav), seconds = ref.length / RATE;
+    if (seconds < 5) return { problem: 'short', seconds };
+    const c = await loadCloner(), f0 = pitch(ref);
+    if (!f0) return { problem: 'novoice', seconds };
+    const base = Object.keys(BASE_PITCH).sort((a, b) => Math.abs(Math.log(BASE_PITCH[a] / f0)) - Math.abs(Math.log(BASE_PITCH[b] / f0)))[0];
+    return { seconds, f0, base, se: Array.from(await c.embed(ref)) };
   },
   async mp3({ wav, rate }) { return { blob: await toMp3(wav, rate) }; },
 };

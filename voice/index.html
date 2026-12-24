@@ -25,6 +25,10 @@
       <section aria-label="목소리">
         <h2>목소리</h2>
         <div id="voices" class="voices" role="radiogroup" aria-label="목소리"></div>
+        <h2 class="mine-title">올린 목소리</h2>
+        <div id="mine" class="mine"></div>
+        <button id="btnAdd" class="add">＋ 내 음성 올리기</button>
+        <input id="file" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
       </section>
 
       <section aria-label="읽기 설정">
@@ -62,7 +66,7 @@
       </section>
 
       <p class="muted legal">AI가 만든 음성이에요. 영상이나 글에 올릴 때는 <b>AI 음성</b>이라고 표시해 주세요. 남을 사칭하거나 속이는 데 쓰면 안 돼요. ·
-        음성 모델 Supertonic (Supertone Inc., <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noopener">OpenRAIL-M 사용 조건</a>)</p>
+        음성 모델 Supertonic (Supertone Inc., <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noopener">OpenRAIL-M 사용 조건</a>) · 음색 변환 OpenVoice V2 (MyShell, MIT)</p>
     </main>
 
     <footer class="bar-bottom">
@@ -74,6 +78,18 @@
     </footer>
     <div id="toast" role="alert" hidden></div>
   </div>
+  <dialog id="consent" aria-labelledby="consentTitle">
+    <form method="dialog">
+      <h2 id="consentTitle">음성 올리기</h2>
+      <ul>
+        <li>한 사람만 말하는 <b>10~40초</b> 음성이 가장 좋아요.</li>
+        <li>배경 음악·소음이 없고 또렷할수록 더 닮아요.</li>
+        <li>음성은 서버로 보내지 않아요. 음색 정보만 이 브라우저에 저장하고, 언제든 지울 수 있어요.</li>
+      </ul>
+      <label class="agree"><input id="agree" type="checkbox"> <span>내 목소리이거나, 목소리 주인에게 허락을 받았어요.</span></label>
+      <div class="dialog-actions"><button value="cancel" class="ghost">취소</button><button id="btnPick" type="button" class="pill" disabled>파일 고르기</button></div>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>
