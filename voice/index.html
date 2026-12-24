@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="대본을 넣으면 자연스러운 한국어 AI 목소리로 읽어 주는 무료 도구. MP3·WAV·자막(SRT) 저장. 대본은 서버로 보내지 않습니다.">
+  <title>글 → AI 목소리</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <h1>글 → AI 목소리</h1>
+      <p class="sub">대본을 넣으면 AI가 읽어 드려요. 대본은 서버로 보내지 않고 이 기기에서만 처리돼요.</p>
+    </header>
+
+    <main>
+      <div class="script">
+        <textarea id="script" aria-label="대본" placeholder="읽을 글을 여기에 쓰거나 붙여 넣으세요."></textarea>
+        <div class="script-foot"><span id="count" class="muted"></span><button id="btnClear" class="text-btn">지우기</button></div>
+      </div>
+
+      <section aria-label="목소리">
+        <h2>목소리</h2>
+        <div id="voices" class="voices" role="radiogroup" aria-label="목소리"></div>
+        <h2 class="mine-title">올린 목소리</h2>
+        <div id="mine" class="mine"></div>
+        <button id="btnAdd" class="add">＋ 내 음성 올리기</button>
+        <input id="file" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
+      </section>
+
+      <section aria-label="읽기 설정">
+        <div class="row"><label for="speed">빠르기</label><input id="speed" type="range" min="0.7" max="1.6" step="0.05" value="1"><output id="speedVal"></output></div>
+        <div class="row"><label for="gap">문장 쉼</label><input id="gap" type="range" min="0" max="1.5" step="0.05" value="0.35"><output id="gapVal"></output></div>
+        <div class="opts">
+          <label>언어<select id="lang"></select></label>
+          <label>다듬기
+            <select id="steps">
+              <option value="5">빠르게</option>
+              <option value="8" selected>보통</option>
+              <option value="14">꼼꼼히</option>
+            </select>
+          </label>
+          <label>AI 모델
+            <select id="model">
+              <option value="v3" selected>정확 (144MB)</option>
+              <option value="v2">빠름 (263MB)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section id="result" hidden aria-label="결과">
+        <h2>결과 <span id="resultInfo" class="muted"></span></h2>
+        <audio id="player" controls></audio>
+        <p class="muted hint">문장을 누르면 거기부터 들려줘요. 어색한 문장은 ↻ 로 그 문장만 다시 만들 수 있어요.</p>
+        <ol id="lines" class="lines"></ol>
+        <div class="saves">
+          <button id="btnMp3" class="ghost">MP3 저장</button>
+          <button id="btnWav" class="ghost">WAV 저장</button>
+          <button id="btnSrt" class="ghost">자막(SRT)</button>
+          <button id="btnShare" class="ghost" hidden>공유</button>
+        </div>
+      </section>
+
+      <p class="muted legal">AI가 만든 음성이에요. 영상이나 글에 올릴 때는 <b>AI 음성</b>이라고 표시해 주세요. 남을 사칭하거나 속이는 데 쓰면 안 돼요. ·
+        음성 모델 Supertonic (Supertone Inc., <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noopener">OpenRAIL-M 사용 조건</a>) · 음색 변환 OpenVoice V2 (MyShell, MIT)</p>
+    </main>
+
+    <footer class="bar-bottom">
+      <div id="busy" hidden role="status">
+        <p><b id="busyText"></b> <span id="busySub" class="muted"></span></p>
+        <div class="bar"><i id="busyBar"></i></div>
+      </div>
+      <button id="btnMake" class="pill">목소리 만들기</button>
+    </footer>
+    <div id="toast" role="alert" hidden></div>
+  </div>
+  <dialog id="consent" aria-labelledby="consentTitle">
+    <form method="dialog">
+      <h2 id="consentTitle">음성 올리기</h2>
+      <ul>
+        <li>한 사람만 말하는 <b>10~40초</b> 음성이 가장 좋아요.</li>
+        <li>배경 음악·소음이 없고 또렷할수록 더 닮아요.</li>
+        <li>음성은 서버로 보내지 않아요. 음색 정보만 이 브라우저에 저장하고, 언제든 지울 수 있어요.</li>
+      </ul>
+      <label class="agree"><input id="agree" type="checkbox"> <span>내 목소리이거나, 목소리 주인에게 허락을 받았어요.</span></label>
+      <div class="dialog-actions"><button value="cancel" class="ghost">취소</button><button id="btnPick" type="button" class="pill" disabled>파일 고르기</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
