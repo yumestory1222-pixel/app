@@ -6,6 +6,10 @@ const VOICES = [
   ['F2', '여성 1', '높은 톤'], ['F1', '여성 2', '중간 톤'], ['F4', '여성 3', '중간 톤'], ['F3', '여성 4', '낮은 톤'], ['F5', '여성 5', '아주 낮은'],
   ['M1', '남성 1', '높은 톤'], ['M2', '남성 2', '중간 톤'], ['M4', '남성 3', '중간 톤'], ['M3', '남성 4', '낮은 톤'], ['M5', '남성 5', '아주 낮은'],
 ];
+// 기본 목소리를 다듬은 캐릭터 목소리. pitch: 높이 배수, pace: 말 빠르기 배수   ← 추가는 여기에
+const CHARACTERS = [
+  { id: 'beast', name: '야수', desc: '낮고 진중한 남자', base: 'M5', pitch: 0.82, pace: 0.92 },
+];
 const SAMPLE = '안녕하세요. 저는 대본을 읽어 드리는 AI 목소리입니다.\n\n글을 여기에 붙여 넣고 아래 버튼을 눌러 보세요. 문장마다 따로 만들어서, 어색한 문장만 다시 만들 수도 있어요!';
 
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map((n) => [n.id, n]));
@@ -52,11 +56,12 @@ const mb = (n) => Math.round(n / 1e6);
 
 // ---- 설정 ----
 el.lang.innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('');
-el.voices.innerHTML = VOICES.map(([id, name, tone]) => `<button class="voice" role="radio" data-id="${id}">${name}<small>${tone}</small></button>`).join('');
+el.voices.innerHTML = VOICES.map(([id, name, tone]) => `<button class="voice" role="radio" data-id="${id}">${name}<small>${tone}</small></button>`).join('')
+  + CHARACTERS.map((c) => `<button class="voice wide" role="radio" data-id="${c.id}">${c.name}<small>${c.desc}</small></button>`).join('');
 el.script.value = saved.script ?? SAMPLE;
 for (const k of ['speed', 'gap', 'steps', 'model', 'lang']) if (saved[k]) { el[k].value = saved[k]; if (!el[k].value) el[k].selectedIndex = 0; }
 renderMine();
-pickVoice(VOICES.some((v) => v[0] === saved.voice) || mine.some((m) => m.id === saved.voice) ? saved.voice : 'F1');
+pickVoice(VOICES.some((v) => v[0] === saved.voice) || CHARACTERS.some((c) => c.id === saved.voice) || mine.some((m) => m.id === saved.voice) ? saved.voice : 'F1');
 
 function save() {
   const s = { script: el.script.value, voice: state.voice };
@@ -141,8 +146,8 @@ async function enroll(file) {
 }
 
 // ---- 만들기 ----
-const voiceName = (s) => (s.clone ? s.clone.name : VOICES.find((v) => v[0] === s.voice)[1]);
-const picked = () => { const m = mine.find((v) => v.id === state.voice); return m ? { voice: m.base, clone: m } : { voice: state.voice }; };
+const voiceName = (s) => (s.clone ? s.clone.name : s.tone ? s.tone.name : VOICES.find((v) => v[0] === s.voice)[1]);
+const picked = () => { const c = CHARACTERS.find((v) => v.id === state.voice); if (c) return { voice: c.base, tone: c }; const m = mine.find((v) => v.id === state.voice); return m ? { voice: m.base, clone: m } : { voice: state.voice }; };
 const settings = () => ({ model: el.model.value, ...picked(), lang: el.lang.value, steps: Number(el.steps.value), speed: Number(el.speed.value) * 1.05 });
 const keyOf = (text, s) => JSON.stringify([text, { ...s, clone: s.clone?.id }]);
 

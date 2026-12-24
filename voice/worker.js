@@ -142,12 +142,12 @@ async function toMp3(wav, rate) {
 }
 
 const handlers = {
-  async speak({ model, voice, text, lang, steps, speed, clone }) {
+  async speak({ model, voice, text, lang, steps, speed, clone, tone }) {
     if (clone) await loadCloner();
     await load(model, voice);
-    // 올린 목소리: 높이를 q배로 옮길 만큼 천천히 읽힌 뒤 빠르게 감으면, 길이는 그대로고 높이만 바뀜
-    const q = clone ? shiftFor(clone.f0, voice) : 1, share = clone ? 0.5 : 1;
-    let wav = await current.engine.speak(text, { lang, steps, speed: speed / q, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p: p * share }) });
+    // 높이를 q배로 옮길 만큼 천천히 읽힌 뒤 빠르게 감으면, 길이는 그대로고 높이만 바뀜
+    const q = clone ? shiftFor(clone.f0, voice) : tone?.pitch ?? 1, share = clone ? 0.5 : 1;
+    let wav = await current.engine.speak(text, { lang, steps, speed: (speed * (tone?.pace ?? 1)) / q, style: current.styles[voice], onStep: (p) => postMessage({ type: 'step', p: p * share }) });
     const rate = current.engine.sampleRate;
     if (clone && wav) {
       const src = resample(wav, RATE / rate / q);
@@ -155,6 +155,7 @@ const handlers = {
       if (!out.every(Number.isFinite)) throw new Error('음성 계산 결과가 올바르지 않아요');
       wav = trim(matchLevel(resample(out, rate / RATE), wav), rate);
     }
+    if (tone && wav) wav = trim(resample(wav, 1 / q), rate);
     return { wav, rate };
   },
   /** 올린 음성(22.05kHz 모노) → 목소리 정보. 원본 음성은 보관하지 않음 */
