@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>할 일 스택 위젯</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400..700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="widget.css">
+</head>
+<body>
+  <form id="addForm" autocomplete="off">
+    <div class="writer">
+      <input id="q" enterkeyhint="done" maxlength="300" placeholder="할 일 적기 (예: 내일 3시 치과)" aria-label="할 일 입력" aria-describedby="chips" autofocus>
+      <span class="tail" id="writerTail"></span>
+    </div>
+    <button type="submit" class="primary">붙이기</button>
+  </form>
+  <div class="under">
+    <div class="swatches" id="swatches" role="group" aria-label="스티커 색"></div>
+    <button type="button" class="deskbtn small" id="star" aria-pressed="false">우선순위</button>
+  </div>
+  <div id="chips" class="chips" aria-live="polite"></div>
+  <main id="list" class="sheet"></main>
+  <div id="toast" class="toast" role="status" hidden><span></span><button id="undo">되돌리기</button></div>
+  <script type="module" src="widget.js"></script>
+</body>
+</html>

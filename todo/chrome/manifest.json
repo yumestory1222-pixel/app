@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "할 일 스택 위젯",
+  "short_name": "할 일 스택",
+  "version": "1.0.0",
+  "description": "크롬 도구 막대에서 할 일을 바로 적어 할 일 스택 다이어리에 붙입니다.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "action": { "default_title": "할 일 적기", "default_popup": "popup.html", "default_icon": { "16": "icon-16.png", "32": "icon-32.png" } },
+  "side_panel": { "default_path": "popup.html?side" },
+  "permissions": ["sidePanel"],
+  "host_permissions": ["https://yumestory1222-pixel.github.io/*"],
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+T" } } }
+}
