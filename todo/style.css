@@ -111,7 +111,7 @@ button.chip:hover { background: #fff; }
 .daycol.today h2 { color: var(--red); }
 .daycol.inline h2 { height: var(--row); padding-bottom: 9px; }
 .slots { position: relative; height: calc(var(--n) * var(--row)); cursor: copy; }
-.slots[data-stack] { cursor: default; }
+.slots[data-stack=''] { cursor: default; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
 .hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--sans); color: var(--print); }
@@ -130,6 +130,11 @@ button.chip:hover { background: #fff; }
 .todo h2 button[aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: #fff; }
 .todo h2 button b { display: inline-block; font: 700 11px/16px var(--sans); min-width: 16px; padding: 0 4px; border-radius: 8px; text-align: center; background: var(--acc); color: #fff; }
 .todo h2 button[aria-pressed=true] b { background: #fff; color: var(--acc); }
+/* 우선순위 칸. 테두리는 자리를 차지하지 않게 그려 가로줄이 어긋나지 않음 */
+.pri { position: relative; }
+.pri::before { content: ''; position: absolute; inset: 3px 0 0 -4px; border: 2px solid var(--red); border-radius: 5px; background: color-mix(in srgb, var(--red) 5%, transparent); pointer-events: none; }
+.pri h3 { position: relative; margin: 0; height: var(--row); padding: 0 0 8px 5px; display: flex; align-items: flex-end; font-size: 13.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: var(--red); }
+.pri .ttl.star { text-decoration: none; }
 .freq { position: absolute; left: 4px; top: calc(var(--r) * var(--row)); height: var(--row); margin: 0; padding-bottom: 8px; display: flex; align-items: flex-end; font-size: 13.5px; font-weight: 700; color: var(--print); }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-radius: 5px; overflow: hidden; background: #ffffff8c; }
 .seg button { min-width: 34px; min-height: 32px; padding: 0 9px; color: var(--acc); font-size: 14px; }
@@ -274,5 +279,8 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .todotop { --row: calc(44px * var(--grow)); background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 1px 2px #0003, 0 4px 10px #0000001f; touch-action: pan-y; }
   .todotop h2 { height: 46px; padding: 0 0 6px 3px; gap: 6px; }
   .todotop h2 button { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+  .todotop .pri { margin-bottom: 8px; }
+  .todotop .pri::before { inset: 0 -2px -3px; }
+  .todotop .pri h3 { height: 28px; padding: 0 0 5px 6px; }
   .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
 }

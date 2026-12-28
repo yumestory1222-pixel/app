@@ -204,7 +204,7 @@ function renderChips() {
     p.dur && chip('dur', durText(p.dur)),
     p.repeat && chip('repeat', REPEAT[p.repeat]),
     p.tag && chip('tag', `#${p.tag}`),
-    p.star && chip('star', '중요'),
+    p.star && chip('star', p.date ? '중요' : '우선순위'),
   ].filter(Boolean).join('');
 }
 $('q').oninput = () => { if (!$('q').value.trim()) skip = new Set(); renderChips(); };
@@ -343,6 +343,14 @@ document.addEventListener('click', (e) => {
     const t = store.get(el.dataset.id);
     return b.dataset.act === 'edit' ? openEdit(t) : tail(t);
   }
+  if (e.target.matches('.slots[data-stack=pri]')) {   // 우선순위 칸의 빈 곳을 누르면 "!"(중요)를 붙여 쓰기
+    target = null;
+    skip.delete('star');
+    if (!readInput().star) $('q').value = `! ${$('q').value}`;
+    render(); renderChips();
+    $('q').focus({ preventScroll: !single.matches });
+    return $('q').setSelectionRange($('q').value.length, $('q').value.length);
+  }
   if (e.target.matches('.slots[data-date]')) {   // 빈 줄을 누르면 그 자리에 쓰기
     const at = { date: e.target.dataset.date, row: rowAt(e.target, e.clientY) };
     if (panel === 'routine') setPanel('todo');   // 고른 자리에는 할 일을 적음
@@ -403,9 +411,9 @@ function dragMove() {
   const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
-    const isStack = 'stack' in slots.dataset;
-    if (isStack) row = Math.min(row, store.stack().filter((t) => t.id !== drag.id).length);
-    drag.drop = { date: isStack ? null : slots.dataset.date, row };
+    const isStack = 'stack' in slots.dataset, star = slots.dataset.stack === 'pri';
+    if (isStack) row = Math.min(row, store.stack(star).filter((t) => t.id !== drag.id).length);
+    drag.drop = { date: isStack ? null : slots.dataset.date, row, star };
     slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
@@ -454,7 +462,7 @@ function endDrag(commit) {
   if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.row === t.row)) return;
   const undone = t.doneAt && !drop.date;
   change(() => {
-    if (!drop.date) store.toStack(t, drop.row);
+    if (!drop.date) store.toStack(t, drop.row, drop.star);
     else {
       const moved = t.date !== drop.date;
       store.stick(t, drop.date, drop.row);

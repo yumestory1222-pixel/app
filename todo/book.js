@@ -13,7 +13,7 @@ const spanAll = (date, today) => Math.max(span(date), ...store.plans(date, today
 /** 이 주를 다 그리는 데 필요한 줄 수. 토·일이 똑같이 나뉘도록(가운데 한 줄은 일요일 제목) 늘 홀수 */
 export function rowsFor(week, withTodo, today) {
   const [weekdays, weekend] = [[0, 1, 2, 3, 4], [5, 6]].map((l) => Math.max(...l.map((i) => spanAll(addDays(week, i), today))));
-  return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, withTodo === 'routine' ? routineRows().length : withTodo ? store.stack().length : 0) | 1;
+  return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, withTodo === 'routine' ? routineRows().length : withTodo ? 1 + priRows(1) + store.stack(false).length : 0) | 1;
 }
 
 export function sticker(t, row, col = 0) {
@@ -63,16 +63,21 @@ function routinePanel(week, rows, cols, today) {
     <div class="slots" data-routines style="--n:${n}">${list.map((x, i) => (typeof x === 'string' ? `<h3 class="freq" style="--r:${i}">${x}</h3>` : routineStk(x, Math.floor(i / cols), i % cols, today, '', cols === 1))).join('')}
     ${list.length ? '' : '<p class="hint">위 칸에 적고 매일·매주·매년을 고르면 여기에 쌓여요</p>'}</div></section>`;
 }
-/** Todo 스택. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰에서 다이어리 위에 놓을 때) */
+/** 우선순위 칸의 줄 수. 끝에 놓을 빈자리 하나는 늘 남김 */
+const priRows = (cols) => (cols > 1 ? Math.floor(store.stack(true).length / cols) + 1 : Math.max(3, store.stack(true).length + 1));
+/** Todo 스택. 맨 위에 빨간 테두리의 우선순위 칸. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰에서 다이어리 위에 놓을 때) */
 export function todo(week, rows, cols, panel, today) {
   if (panel === 'routine') return routinePanel(week, rows, cols, today);
-  const list = store.stack();
-  return `<section class="daycol todo" aria-label="Todo 스택, ${list.length}개">${tabs(week, 'todo', today)}
-    <div class="slots" data-stack data-cols="${cols}" style="--n:${rows}">${list.map((t, i) => sticker(t, Math.floor(i / cols), i % cols)).join('')}
-    ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
+  const pri = store.stack(true), list = store.stack(false), n = priRows(cols);
+  const at = (t, i) => sticker(t, Math.floor(i / cols), i % cols);
+  return `<section class="daycol todo" aria-label="Todo 스택, ${pri.length + list.length}개">${tabs(week, 'todo', today)}
+    <div class="pri" role="group" aria-label="우선순위, ${pri.length}개"><h3>우선순위</h3>
+    <div class="slots" data-stack="pri" data-cols="${cols}" style="--n:${n}">${pri.map(at).join('')}${pri.length ? '' : '<p class="hint">먼저 할 일을 여기로 끌어 놓으세요</p>'}</div></div>
+    <div class="slots" data-stack="" data-cols="${cols}" style="--n:${cols > 1 ? rows : rows - 1 - n}">${list.map(at).join('')}
+    ${pri.length || list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
 }
 export const TOP_COLS = 3;
-export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack().length / TOP_COLS) + 1, TOP_COLS, panel, today);   // 끝에 놓을 빈자리 하나는 늘 남김
+export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack(false).length / TOP_COLS) + 1, TOP_COLS, panel, today);   // 끝에 놓을 빈자리 하나는 늘 남김
 
 /** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
 const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');

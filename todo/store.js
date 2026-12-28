@@ -107,15 +107,16 @@ export function pickColor(c) {
   if (!s.quick.includes(c)) s.quick = [c, ...s.quick].slice(0, 7);
 }
 export const get = (id) => state.tasks.find((t) => t.id === id);
-export const stack = () => state.tasks.filter((t) => !t.date);
+/** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
+export const stack = (star) => state.tasks.filter((t) => !t.date && (star == null || t.star === star));
 export const day = (date) => state.tasks.filter((t) => t.date === date);
 export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < today && !t.doneAt);
 
-/** 스택의 index번째로. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
-export function toStack(task, index) {
+/** 스택의 index번째로. star로 우선순위 칸과 나머지를 오감. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
+export function toStack(task, index, star = task.star) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null });
-  const before = stack()[index];
+  Object.assign(task, { star, date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null });
+  const before = stack(star)[index];
   if (before) state.tasks.splice(state.tasks.indexOf(before), 0, task);
   else state.tasks.push(task);
 }
@@ -136,19 +137,19 @@ export function add(fields, row = null) {
   const t = clean({ ...fields, row: null });
   if (!t) return null;
   if (t.date) { state.tasks.push(t); stick(t, t.date, row); }
-  else toStack(t, state.settings.addTo === 'top' ? 0 : Infinity);
+  else toStack(t, state.settings.addTo === 'top' && !t.star ? 0 : Infinity);   // 우선순위 칸에는 적은 순서대로
   return t;
 }
 export function edit(task, fields) {
-  const moved = fields.date !== task.date, dow = moved || fields.repeat !== task.repeat ? null : task.dow;
+  const moved = fields.date !== task.date, starred = !!fields.star !== task.star, dow = moved || fields.repeat !== task.repeat ? null : task.dow;
   const c = clean({ ...task, ...fields, dow, doneAt: fields.date ? task.doneAt : null });
   if (!c) return;
   Object.assign(task, c);
-  if (!moved) return;
+  if (!moved) { if (!task.date && starred) toStack(task, task.star ? Infinity : 0); return; }
   if (task.date) {
     if (task.doneAt) task.doneAt = stamp(task.date, minOf(task.doneAt));
     stick(task, task.date);
-  } else toStack(task, 0);
+  } else toStack(task, task.star ? Infinity : 0);
 }
 export function remove(id) { state.tasks = state.tasks.filter((t) => t.id !== id); }
 
