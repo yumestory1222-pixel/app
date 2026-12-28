@@ -447,12 +447,12 @@ document.querySelector('.sizer').onclick = (e) => {
 };
 const fontNote = (id) => {
   const f = fontOf(id);
-  $('fontNote').innerHTML = f ? `${esc(f.name)} © ${esc(f.by)}, <a href="https://www.kogl.or.kr" target="_blank" rel="noopener">공공누리</a> 글꼴` : 'Gaegu, Google Fonts (OFL)';
+  $('fontNote').innerHTML = f && !f.google ? `${esc(f.name)} © ${esc(f.by)}, <a href="https://www.kogl.or.kr" target="_blank" rel="noopener">공공누리</a> 글꼴` : `${f ? 'Gaegu' : 'Noto Sans KR'}, Google Fonts (OFL)`;
 };
 function renderFonts() {
   const cur = store.state.settings.font;
   const item = (id, name, inner) => `<button data-font="${id}" aria-pressed="${id === cur}" aria-label="${esc(name)}">${inner}</button>`;
-  $('fontList').innerHTML = item('', '기본 손글씨', '<span class="base">기본 손글씨</span>') + FONTS.map((f) => item(f.id, f.name, `<i style="--i:${f.i}"></i>`)).join('');
+  $('fontList').innerHTML = item('', '기본 Noto Sans KR', '<span class="base">Noto Sans KR</span>') + item('gaegu', '손글씨 Gaegu', '<span class="base gaegu">손글씨 Gaegu</span>') + FONTS.map((f) => item(f.id, f.name, `<i style="--i:${f.i}"></i>`)).join('');
 }
 $('openFonts').onclick = () => {
   renderFonts();

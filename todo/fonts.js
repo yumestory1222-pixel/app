@@ -39,7 +39,8 @@ export const FONTS = [
   ['classic-m', '국립박물관문화재단 클래식체 M', '국립박물관문화재단', 85, 'gh/projectnoonnu/noonfonts_twelve@1.0/국립박물관문화재단클래식M.woff'],
   ['mapo-hongdae', 'Mapo홍대프리덤', '마포구', 84, 'npm/@noonnu/mapo-hongdae-freedom@0.1.0/fonts/mapohongdaefreedom-normal.woff'],
 ].map(([id, name, by, size, file], i) => ({ id, name, by, size, url: encodeURI(CDN + file), i }));
-export const fontOf = (id) => FONTS.find((f) => f.id === id) || null;     // null = 기본 손글씨
+const GAEGU = { id: 'gaegu', name: '손글씨 (Gaegu)', google: 'Gaegu' };   // index.html에서 Google Fonts로 같이 받음
+export const fontOf = (id) => [GAEGU, ...FONTS].find((f) => f.id === id) || null;     // null = 기본(Noto Sans KR)
 
 /** 글꼴을 내려받아 화면에 적용. 못 받으면 false이고 화면은 그대로 */
 let wanted = '';
@@ -47,7 +48,12 @@ const failed = {};                               // 브라우저가 실패한 �
 export async function applyFont(id) {
   const f = fontOf(id), root = document.documentElement.style;
   wanted = id;
-  if (!f) { root.removeProperty('--font'); return true; }
+  const use = (family) => {
+    if (family) { root.setProperty('--font', family); root.setProperty('--fk', 1); }
+    else { root.removeProperty('--font'); root.removeProperty('--fk'); }
+    return true;
+  };
+  if (!f || f.google) return use(f?.google);
   const family = `todo-${f.id}`;
   if (!document.getElementById(family)) {
     const css = document.createElement('style');
@@ -62,6 +68,6 @@ export async function applyFont(id) {
     failed[id] = (failed[id] || 0) + 1;
     return false;
   }
-  if (wanted === id) root.setProperty('--font', `"${family}"`);   // 받는 동안 다른 글꼴을 골랐으면 그쪽이 이김
+  if (wanted === id) use(`"${family}"`);   // 받는 동안 다른 글꼴을 골랐으면 그쪽이 이김
   return true;
 }
