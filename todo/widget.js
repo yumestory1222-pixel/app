@@ -31,7 +31,7 @@ function render() {
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');
   $('list').innerHTML = `<section class="box" data-zone="pri" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일을 여기로 끌어 놓으세요</p>'}</section>`
-    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + part('wait', '일정대기', store.waiting());
+    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + part('wait', '오늘 일정대기', store.waiting(today));
   fresh = null;
 }
 function toast(msg, undo) {
@@ -179,8 +179,8 @@ function endDrag(commit) {
     if (!t || t.doneAt) return '';
     if (ordered) store.toStack(t, index, zone === 'pri');
     else if (zone === 'day') store.stick(t, today);
-    else store.hold(t);
-    return zone === from ? '' : `“${short(t.title)}” ${{ pri: '우선순위 칸으로', todo: 'TODO로', day: '오늘로', wait: '일정대기 칸으로' }[zone]} 옮겼어요`;
+    else store.hold(t, today);
+    return zone === from ? '' : `“${short(t.title)}” ${{ pri: '우선순위 칸으로', todo: 'TODO로', day: '오늘로', wait: '오늘 일정대기 칸으로' }[zone]} 옮겼어요`;
   });
 }
 document.addEventListener('pointermove', (e) => {

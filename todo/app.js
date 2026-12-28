@@ -1,5 +1,5 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
-import { esc, page, REPEAT, rowsFor, todoTop, WAIT_COLS } from './book.js';
+import { esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
@@ -11,7 +11,7 @@ const FLIP_MS = 750;
 let today = toKey(new Date());
 let week = monday(today);                        // 펼친 주의 월요일
 let side = weekday(today) >= 1 && weekday(today) <= 3 ? 'left' : 'right';   // 휴대폰에서 보이는 면
-let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row} 또는 {wait, row}
+let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row, wait: 일정대기 칸인지}
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null;
 let toastTimer = 0;
@@ -192,7 +192,7 @@ function renderChips() {
   }
   const p = readInput();
   if (!$('q').value.trim()) {
-    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${target.wait ? '일정대기 칸에 둬요' : `${esc(dayName(target.date))} 빈 줄에 붙여요`}</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
+    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${`${esc(dayName(target.date))} ${target.wait ? '일정대기 칸에 둬요' : '빈 줄에 붙여요'}`}</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
     return;
   }
   const chip = (kind, text) => (p.found.includes(kind)
@@ -200,7 +200,7 @@ function renderChips() {
     : `<span class="chip">${esc(text)}</span>`);
   const d = p.date && dayText(p.date, today);
   $('chips').innerHTML = [
-    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) : target?.wait ? '일정대기' : 'Todo 스택'),
+    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) + (target?.wait && target.date === p.date ? ' 일정대기' : '') : 'Todo 스택'),
     p.time != null && chip('time', toHM(p.time)),
     p.dur && chip('dur', durText(p.dur)),
     p.repeat && chip('repeat', REPEAT[p.repeat]),
@@ -247,7 +247,8 @@ $('addForm').onsubmit = (e) => {
   skip = new Set();
   target = null;
   change(() => {
-    const t = store.add({ ...p, wait: !!at?.wait, title: p.title || raw, color: store.state.settings.color }, at && (at.wait ? !p.date : at.date === p.date) ? at.row : null);
+    const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
+    const t = store.add({ ...p, wait: !!at?.wait && here, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
     const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : true;
     return seen ? '' : `${dayName(t.date)}에 붙였어요`;
   });
@@ -322,7 +323,7 @@ function routineTail({ r, slot, task }, el) {
 function rollover() {
   change(() => {
     const list = store.overdue(today);
-    list.forEach((t) => { t.time = null; store.stick(t, today); });      // 지난 시각은 뜻이 없어 지움
+    list.forEach((t) => { t.time = null; (t.wait ? store.hold : store.stick)(t, today); });      // 지난 시각은 뜻이 없어 지움
     return `${list.length}장을 오늘로 옮겨 붙였어요`;
   });
   goTo(monday(today), sideOf(today));
@@ -354,9 +355,9 @@ document.addEventListener('click', (e) => {
     $('q').focus({ preventScroll: !single.matches });
     return $('q').setSelectionRange($('q').value.length, $('q').value.length);
   }
-  if (e.target.matches('.slots[data-date], .slots[data-wait]')) {   // 빈 줄을 누르면 그 자리에 쓰기
-    const { slots, row, col } = cellAt(e.target, e.clientX, e.clientY);
-    const at = 'wait' in slots.dataset ? { wait: true, row: waitCell(slots, row, col) } : { date: slots.dataset.date, row };
+  if (e.target.matches('.slots[data-date], .slots[data-hold]')) {   // 빈 줄을 누르면 그 자리에 쓰기
+    const { slots, row } = cellAt(e.target, e.clientX, e.clientY), { date, hold } = slots.dataset;
+    const at = { date: hold || date, row, wait: !!hold };
     if (panel === 'routine') setPanel('todo');   // 고른 자리에는 할 일을 적음
     target = at;
     render(); renderChips(); $('q').focus({ preventScroll: !single.matches });
@@ -412,18 +413,16 @@ function cellAt(slots, x, y) {
   const r = slots.getBoundingClientRect(), cols = +slots.dataset.cols || 1;
   return { slots, cols, row: rowAt(slots, y), col: Math.max(0, Math.min(cols - 1, Math.floor((x - r.left) / (r.width / cols)))) };
 }
-/** 한 면에서의 자리 → 두 면을 이어 센 일정대기 칸 번호 */
-const waitCell = (slots, row, col) => row * WAIT_COLS * 2 + +slots.dataset.wait + col;
 function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
   const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
-  if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && !near.slots.dataset.date)) {
+  if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
-    const isStack = 'stack' in slots.dataset, wait = 'wait' in slots.dataset, star = slots.dataset.stack === 'pri';
+    const isStack = 'stack' in slots.dataset, { date, hold } = slots.dataset, star = slots.dataset.stack === 'pri';
     if (isStack) row = Math.min(row, store.stack(star).filter((t) => t.id !== drag.id).length);
-    drag.drop = { date: slots.dataset.date || null, row: wait ? waitCell(slots, Math.floor(row / cols), row % cols) : row, star, wait };
+    drag.drop = { date: hold || date || null, row, star, wait: !!hold };
     slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
@@ -465,14 +464,18 @@ function endDrag(commit) {
   document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   const ro = routineAt(id);
   if (ro) {                                      // 루틴을 끌어다 놓으면 그 날 할 스티커가 됨
-    if (commit && drop?.date) change(() => { store.fromRoutine(ro.r, drop.date, drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot); return `“${short(ro.r.title)}” ${dayName(drop.date)}에 붙였어요`; });
+    if (commit && drop?.date) change(() => {
+      const t = store.fromRoutine(ro.r, drop.date, drop.wait ? null : drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot);
+      if (drop.wait) store.hold(t, drop.date, drop.row);
+      return `“${short(ro.r.title)}” ${dayName(drop.date)} ${drop.wait ? '일정대기 칸에 두었어요' : '일정에 붙였어요'}`;
+    });
     return;
   }
   const t = store.get(id);
-  if (!commit || !drop || !t || ((drop.date ? drop.date === t.date : drop.wait && t.wait) && drop.row === t.row)) return;
-  const undone = t.doneAt && !drop.date;
+  if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.wait === t.wait && drop.row === t.row)) return;
+  const undone = t.doneAt && (!drop.date || drop.wait);
   change(() => {
-    if (drop.wait) store.hold(t, drop.row);
+    if (drop.wait) store.hold(t, drop.date, drop.row);
     else if (!drop.date) store.toStack(t, drop.row, drop.star);
     else {
       const moved = t.date !== drop.date;
@@ -561,7 +564,7 @@ $('editForm').onsubmit = (e) => {
       title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
       repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, star: f.star.checked,
     });
-    return t.date !== was ? `${dayName(t.date)}에 옮겨 붙였어요` : '';
+    return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
   });
 };
 $('delTask').onclick = () => {

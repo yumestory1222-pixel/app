@@ -49,7 +49,7 @@ function routineStk(r, row, col, today, plan, short) {
 function dayCol(date, rows, today, target, cls = '') {
   const d = fromKey(date);
   const body = store.day(date).map((t) => sticker(t, t.row)).join('') + store.plans(date, today).map((p) => routineStk(p.r, p.row, 0, today, date)).join('');
-  const mark = target?.date === date ? `<div class="target" style="--r:${target.row}"></div>` : '';
+  const mark = target?.date === date && !target.wait ? `<div class="target" style="--r:${target.row}"></div>` : '';
   return `<section class="daycol ${cls}${date === today ? ' today' : ''}" aria-label="${dayText(date, today).full}">
     <h2><b>${d.getDate()}</b> ${WEEK[weekday(date)]}요일</h2>
     <div class="slots" data-date="${date}" style="--n:${rows}">${mark}${body}</div></section>`;
@@ -90,16 +90,17 @@ export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack
 /** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
 const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');
 
-/** 다이어리 아래 일정대기 칸. 두 면에 걸쳐 가로 6칸(한 면에 3칸)이고, 다 차지 않도록 줄이 늘어남. 어느 주에서나 같은 내용 */
-export const WAIT_COLS = 3;
-function waitBox(side, target) {
-  const all = store.waiting(), from = side === 'left' ? 0 : WAIT_COLS, wide = WAIT_COLS * 2;
-  const n = Math.max(2, Math.floor((all.at(-1)?.row ?? 0) / wide) + 1, Math.floor(all.length / wide) + 1);
-  const at = (cell) => { const k = cell % wide - from; return k >= 0 && k < WAIT_COLS ? [Math.floor(cell / wide), k] : null; };
-  const mark = target?.wait && at(target.row);
-  return `<section class="wait" aria-label="일정대기, ${all.length}개"><h3>일정대기</h3>
-    <div class="slots" data-wait="${from}" data-cols="${WAIT_COLS}" style="--n:${n}">${mark ? `<div class="target" style="--r:${mark[0]}; --k:${mark[1]}"></div>` : ''}${all.filter((t) => at(t.row)).map((t) => sticker(t, ...at(t.row))).join('')}
-    ${all.length || mark || side === 'right' ? '' : '<p class="hint">날짜를 아직 못 정한 일을 여기에 두세요</p>'}</div></section>`;
+/** 다이어리 아래 일정대기 칸. 그 면의 날짜마다 한 칸이고, 끝에 빈 줄 하나는 늘 남김. 휴대폰(stack)에서는 위쪽 일정처럼 토·일을 위아래로 둠 */
+function waitBox(side, week, today, target, stack) {
+  const days = (side === 'left' ? [0, 1, 2] : [3, 4, 5, 6]).map((i) => addDays(week, i));
+  const rowsOf = (d) => (store.waiting(d).at(-1)?.row ?? -1) + 2, need = days.map(rowsOf);
+  const two = stack && side === 'right', all = Math.max(2, ...(two ? [need[0], need[1], need[2] + need[3]] : stack ? need : [0, 1, 2, 3, 4, 5, 6].map((i) => rowsOf(addDays(week, i)))));   // 펼친 두 면은 높이를 맞춤
+  return `<section class="wait${two ? ' two-up' : ''}" aria-label="일정대기"><h3>일정대기</h3><div class="holds">${days.map((date, i) => {
+    const list = store.waiting(date), on = target?.wait && target.date === date;
+    const n = !two || i < 2 ? all : i === 2 ? need[2] : all - need[2];
+    return `<div class="hold${date === today ? ' today' : ''}" role="group" aria-label="${dayText(date, today).full} 일정대기, ${list.length}개"><h4><b>${fromKey(date).getDate()}</b> ${WEEK[weekday(date)]}</h4>
+      <div class="slots" data-hold="${date}" style="--n:${n}">${on ? `<div class="target" style="--r:${target.row}"></div>` : ''}${list.map((t) => sticker(t, t.row)).join('')}</div></div>`;
+  }).join('')}</div></section>`;
 }
 
 export function page(side, week, rows, today, target, withTodo) {
@@ -115,5 +116,5 @@ export function page(side, week, rows, today, target, withTodo) {
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
     : `<span>${MONTH_EN[thu.getMonth()]} ${thu.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
   const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
-  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div>${waitBox(side, target)}<footer>${foot}</footer>`;
+  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div>${waitBox(side, week, today, target, !withTodo)}<footer>${foot}</footer>`;
 }

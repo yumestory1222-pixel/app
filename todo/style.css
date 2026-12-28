@@ -121,10 +121,15 @@ button.chip:hover { background: #fff; }
 .wait::before { content: ''; position: absolute; inset: 0 -4px -3px; border: 2px solid var(--acc); border-radius: 6px; background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
 .page.left .wait::before { right: -14px; border-right: 0; border-radius: 6px 0 0 6px; }
 .page.right .wait::before { left: -14px; border-left: 0; border-radius: 0 6px 6px 0; }
-.wait h3 { position: relative; margin: 0; height: 27px; padding: 0 0 1px 6px; display: flex; align-items: center; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
-.page.right .wait h3 { visibility: hidden; }
+/* 제목은 첫 날짜 줄 왼쪽에 겹쳐 놓고, 날짜마다 위쪽 일정과 같은 너비의 칸 */
+.wait h3 { position: absolute; z-index: 1; margin: 0; height: 27px; padding: 0 0 1px 6px; display: flex; align-items: center; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
+.page.right .wait h3 { display: none; }
+.holds { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.page.right .holds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hold h4 { margin: 0; height: 27px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 9px; font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--print); white-space: nowrap; }
+.hold.today h4 { color: var(--red); }
+.hold + .hold { box-shadow: -1px 0 color-mix(in srgb, var(--acc) 30%, transparent); }
 .wait .slots { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 0 / 100% calc(100% - 1px) no-repeat; }
-.wait .slots > .stk, .wait .slots > .target, .wait .slots > .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 5px); }
 .page footer { height: 46px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
@@ -301,7 +306,11 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book.show-left .page.right:not(.leaf *), .book.show-right .page.left:not(.leaf *) { display: none; }
   .page, .page.left, .page.right { border-radius: 4px; padding: 0 5px; }
   .page.left .wait::before, .page.right .wait::before { inset: 0 -2px -3px; border: 2px solid var(--acc); border-radius: 6px; }
-  .page.right .wait h3 { visibility: visible; }
+  .wait h3, .page.right .wait h3 { display: flex; position: relative; height: 24px; }
+  .hold h4 { height: 20px; justify-content: flex-start; padding: 0 0 0 6px; font-size: 12px; }
+  .page.right .holds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .two-up .hold:nth-child(-n+2) { grid-row: span 2; }
+  .two-up .hold:nth-child(n+3) { grid-column: 3; }
   .daycol h2 { padding: 0 0 10px 12px; font-size: 12px; gap: 4px; }
   .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 한 면씩 보이므로 늘 표시 */
   .daycol h2 b { font-size: 17px; }
