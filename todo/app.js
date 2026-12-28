@@ -1,5 +1,5 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
-import { esc, page, REPEAT, rowsFor, todoTop } from './book.js';
+import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
@@ -11,7 +11,7 @@ const FLIP_MS = 750;
 
 let today = toKey(new Date());
 let week = monday(today);                        // 펼친 주의 월요일
-let side = weekday(today) >= 1 && weekday(today) <= 3 ? 'left' : 'right';   // 휴대폰에서 보이는 면
+let day = today;                                 // 휴대폰에서 보이는 날
 let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row, wait: 일정대기 칸인지}
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null;
@@ -33,11 +33,10 @@ const withPanel = () => !single.matches && panel;
 const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
 function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
-  paint('left'); paint('right');
+  if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
+  $('goToday').textContent = single.matches ? '오늘' : '이번 주';
   $('todoTop').hidden = !single.matches;
   $('todoTop').innerHTML = single.matches ? todoTop(week, panel, today) : '';
-  $('book').classList.toggle('show-left', side === 'left');
-  $('book').classList.toggle('show-right', side === 'right');
   const n = store.overdue(today).length;
   $('overdue').hidden = !n;
   $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
@@ -52,14 +51,16 @@ const swatches = (list, cur) => list.map((c) => `<button type="button" style="--
 const ALL = [...PALETTE.keys()];
 
 /* ---------- 책장 넘기기 ---------- */
-function goTo(wk, sd) {
-  if (flipping || (wk === week && (sd === side || !single.matches))) return;
-  const dir = wk > week || (wk === week && sd === 'right') ? 1 : -1;
-  const old = { week, side };
+/** date가 있는 곳을 펼침. 넓은 화면은 그 주, 휴대폰은 그 날 */
+function goTo(date) {
+  const wk = monday(date);
+  if (flipping || (single.matches ? date === day : wk === week)) return;
+  const dir = date > day ? 1 : -1, old = { week, day };
   const rows = Math.max(rowsOf(week), rowsOf(wk));
+  const dayFace = (d) => `<div class="page right">${dayPage(d, today, null)}</div>`;
   const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null, withPanel())}</div>`;
-  week = wk; side = sd;
-  if (target && (target.date < week || target.date > addDays(week, 6))) { target = null; renderChips(); }
+  week = wk; day = date;
+  if (target && (single.matches ? target.date !== day : monday(target.date) !== week)) { target = null; renderChips(); }
   if (calm.matches) return render();
 
   const leaf = document.createElement('div');
@@ -67,8 +68,8 @@ function goTo(wk, sd) {
   leaf.inert = true;
   let frames;
   if (single.matches) {
-    // 한 면만 보일 때: 앞으로는 지금 면이 넘어가고, 뒤로는 이전 면이 다시 덮임
-    leaf.innerHTML = dir > 0 ? face(old.week, old.side) : face(wk, sd);
+    // 하루만 보일 때: 앞으로는 지금 날이 넘어가고, 뒤로는 전날이 다시 덮임
+    leaf.innerHTML = dayFace(dir > 0 ? old.day : day);
     frames = dir > 0 ? [0, -100] : [-100, 0];
     if (dir > 0) render();
   } else {
@@ -88,13 +89,10 @@ function goTo(wk, sd) {
   setTimeout(end, opt.duration + 300);           // 화면이 가려져 애니메이션이 멈춰도 끝나도록
 }
 function turn(dir) {
-  if (!single.matches) return goTo(addDays(week, dir * 7), side);
-  if (dir > 0) goTo(side === 'left' ? week : addDays(week, 7), side === 'left' ? 'right' : 'left');
-  else goTo(side === 'right' ? week : addDays(week, -7), side === 'right' ? 'left' : 'right');
+  goTo(addDays(day, single.matches ? dir : dir * 7));
 }
-const sideOf = (date) => ([1, 2, 3].includes(weekday(date)) ? 'left' : 'right');
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) turn(+b.dataset.turn); });
-$('goToday').onclick = () => goTo(monday(today), sideOf(today));
+$('goToday').onclick = () => goTo(today);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { endDrag(false); if (target) { target = null; render(); renderChips(); } }
   if (e.target.closest('input, textarea, select, dialog') || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -250,7 +248,7 @@ $('addForm').onsubmit = (e) => {
   change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
     const t = store.add({ ...p, wait: !!at?.wait && here, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
-    const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : true;
+    const seen = !t.date || (single.matches ? t.date === day : monday(t.date) === week);
     return seen ? '' : `${dayName(t.date)}에 붙였어요`;
   });
   renderChips();
@@ -327,7 +325,7 @@ function rollover() {
     list.forEach((t) => { t.time = null; (t.wait ? store.hold : store.stick)(t, today); });      // 지난 시각은 뜻이 없어 지움
     return `${list.length}장을 오늘로 옮겨 붙였어요`;
   });
-  goTo(monday(today), sideOf(today));
+  goTo(today);
 }
 let dragEnded = 0;
 document.addEventListener('click', (e) => {
@@ -787,11 +785,11 @@ async function readySync() {
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
   if (now === today || drag || flipping) return;
-  const onToday = week === monday(today) && side === sideOf(today);
+  const onToday = single.matches ? day === today : week === monday(today);
   today = now;
   renderChips();
   render();
-  if (onToday) goTo(monday(today), sideOf(today));
+  if (onToday) goTo(today);
 }
 setInterval(tick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
