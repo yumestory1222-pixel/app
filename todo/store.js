@@ -7,6 +7,8 @@ import { addDays, isKey, toKey, weekday } from './dates.js';
 export const STORE_KEY = 'todo-stack-v1';
 const REPEATS = ['daily', 'weekdays', 'weekly'];
 export const SIZE = { min: 80, max: 150, step: 10 };              // 글씨 크기(%)
+/** 가죽색. 실제 색은 style.css의 [data-leather] */
+export const LEATHERS = { green: '초록', navy: '네이비', burgundy: '버건디', camel: '카멜', brown: '초콜릿', black: '블랙', rose: '로즈핑크', sky: '스카이블루', lavender: '라벤더' };
 /** 종이색. 실제 색은 style.css의 [data-paper] */
 export const PAPERS = { white: '화이트', cream: '미색·크림', natural: '내추럴 화이트', pink: '파스텔 분홍', yellow: '파스텔 노랑', green: '파스텔 연두', blue: '파스텔 하늘', purple: '파스텔 보라', kraft: '크라프트' };
 const PM_ROW = 6;                                             // 오후에 한 일은 14시 줄부터
@@ -45,7 +47,7 @@ export function sanitize(data) {
   const quick = [...new Set([...(Array.isArray(s.quick) ? s.quick : []), ...DEFAULT_QUICK].filter((c) => typeof c === 'string').map(colorId).filter(Boolean))].slice(0, 7);
   const color = colorId(s.color) || DEFAULT_COLOR;
   if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
-  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural' } };
+  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음

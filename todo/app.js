@@ -416,19 +416,24 @@ $('delTask').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-/* ---------- 꾸미기: 종이색·글씨 크기·글꼴 ---------- */
-function applyPaper() {
-  const cur = store.state.settings.paper;
-  document.documentElement.dataset.paper = cur;
-  $('paperList').innerHTML = Object.entries(store.PAPERS).map(([id, name]) => `<button data-paper="${id}" aria-pressed="${id === cur}"><i></i>${name}</button>`).join('');
+/* ---------- 꾸미기: 가죽색·종이색·글씨 크기·글꼴 ---------- */
+/** 가죽색·종이색: 고르면 <html>의 data 속성이 바뀌고 나머지는 style.css가 처리 */
+const LOOKS = { leather: store.LEATHERS, paper: store.PAPERS };
+function applyColors() {
+  for (const [kind, names] of Object.entries(LOOKS)) {
+    const cur = store.state.settings[kind];
+    document.documentElement.dataset[kind] = cur;
+    $(`${kind}List`).innerHTML = Object.entries(names).map(([id, name]) => `<button data-${kind}="${id}" aria-pressed="${id === cur}"><i></i>${name}</button>`).join('');
+  }
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--desk').trim();
 }
-$('paperList').onclick = (e) => {
-  const id = e.target.closest('[data-paper]')?.dataset.paper;
+for (const kind of Object.keys(LOOKS)) $(`${kind}List`).onclick = (e) => {
+  const id = e.target.closest('button')?.dataset[kind];
   if (!id) return;
-  store.state.settings.paper = id;
+  store.state.settings[kind] = id;
   store.save();
-  applyPaper();
-  $('paperList').querySelector('[aria-pressed=true]').focus();
+  applyColors();
+  $(`${kind}List`).querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 };
 function applySize() {
   const { size } = store.state.settings, { min, max } = store.SIZE;
@@ -437,7 +442,7 @@ function applySize() {
   document.querySelector('[data-size="-1"]').disabled = size <= min;
   document.querySelector('[data-size="1"]').disabled = size >= max;
 }
-function applyLook() { applyPaper(); applySize(); applyFont(store.state.settings.font); }
+function applyLook() { applyColors(); applySize(); applyFont(store.state.settings.font); }
 document.querySelector('.sizer').onclick = (e) => {
   const d = e.target.closest('[data-size]')?.dataset.size, s = store.state.settings, { min, max, step } = store.SIZE;
   if (d == null) return;
