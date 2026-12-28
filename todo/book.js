@@ -5,7 +5,7 @@ import * as store from './store.js';
 
 export const REPEAT = { daily: '매일', weekdays: '평일마다', weekly: '매주' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const MIN_ROWS = 15, FIRST_HOUR = 8, LAST_HOUR = 20;
+const MIN_ROWS = 13, FIRST_HOUR = 8, LAST_HOUR = 20;
 
 const span = (date) => Math.max(0, ...store.day(date).map((t) => t.row + 1));
 /** 그 날의 스티커와 루틴 미리보기가 차지하는 줄 */
@@ -82,6 +82,18 @@ export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack
 /** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
 const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');
 
+/** 다이어리 아래 일정대기 칸. 두 면에 걸쳐 가로 6칸(한 면에 3칸)이고, 다 차지 않도록 줄이 늘어남. 어느 주에서나 같은 내용 */
+export const WAIT_COLS = 3;
+function waitBox(side, target) {
+  const all = store.waiting(), from = side === 'left' ? 0 : WAIT_COLS, wide = WAIT_COLS * 2;
+  const n = Math.max(2, Math.floor((all.at(-1)?.row ?? 0) / wide) + 1, Math.floor(all.length / wide) + 1);
+  const at = (cell) => { const k = cell % wide - from; return k >= 0 && k < WAIT_COLS ? [Math.floor(cell / wide), k] : null; };
+  const mark = target?.wait && at(target.row);
+  return `<section class="wait" aria-label="일정대기, ${all.length}개"><h3>일정대기</h3>
+    <div class="slots" data-wait="${from}" data-cols="${WAIT_COLS}" style="--n:${n}">${mark ? `<div class="target" style="--r:${mark[0]}; --k:${mark[1]}"></div>` : ''}${all.filter((t) => at(t.row)).map((t) => sticker(t, ...at(t.row))).join('')}
+    ${all.length || mark || side === 'right' ? '' : '<p class="hint">날짜를 아직 못 정한 일을 여기에 두세요</p>'}</div></section>`;
+}
+
 export function page(side, week, rows, today, target, withTodo) {
   const col = (i, n = rows, cls = '') => dayCol(addDays(week, i), n, today, target, cls);
   let cols;
@@ -95,5 +107,5 @@ export function page(side, week, rows, today, target, withTodo) {
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
     : `<span>${MONTH_EN[thu.getMonth()]} ${thu.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
   const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
-  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div><footer>${foot}</footer>`;
+  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div>${waitBox(side, target)}<footer>${foot}</footer>`;
 }

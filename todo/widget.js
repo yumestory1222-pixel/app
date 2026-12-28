@@ -29,9 +29,9 @@ function render() {
   $('swatches').innerHTML = quick.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === color}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
   const pri = store.stack(true), list = store.stack(false);
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
-  const part = (name, l) => (l.length ? `<h2>${name}</h2>${l.map(sticker).join('')}` : '');
-  $('list').innerHTML = `<section class="box" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일이 없어요</p>'}</section>`
-    + part('오늘 할 일', now) + `<h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}`;
+  const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');
+  $('list').innerHTML = `<section class="box" data-zone="pri" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일을 여기로 끌어 놓으세요</p>'}</section>`
+    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + part('wait', '일정대기', store.waiting());
   fresh = null;
 }
 function toast(msg, undo) {
@@ -99,6 +99,7 @@ $('addForm').onsubmit = (e) => {
   $('q').focus();
 };
 $('list').onclick = (e) => {
+  if (dragged) return;
   const id = e.target.closest('.tail')?.closest('[data-id]').dataset.id;
   if (!id) return;
   change(() => {
@@ -109,8 +110,91 @@ $('list').onclick = (e) => {
   });
 };
 
+/* ---------- 끌어서 우선순위·TODO로 옮기기 (마우스: 바로, 손가락: 길게 눌러서) ---------- */
+let press = null, drag = null, dragged = false;
+$('list').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.stk');
+  if (!el || e.button) return;
+  dragged = false;
+  press = { el, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch', timer: 0 };
+  if (press.touch) press.timer = setTimeout(startDrag, 230);
+});
+function startDrag() {
+  const { el, x, y, id } = press, r = el.getBoundingClientRect(), ghost = el.cloneNode(true);
+  ghost.classList.add('held');
+  ghost.style.width = `${r.width}px`;
+  document.body.append(ghost);
+  el.classList.add('dragging');
+  document.body.classList.add('drag');
+  drag = { el, ghost, dx: x - r.x, dy: y - r.y, x, y, drop: null };
+  try { $('list').setPointerCapture(id); } catch { /* 그 사이 손을 뗀 경우 */ }
+  moveDrag();
+  requestAnimationFrame(autoScroll);
+}
+function moveDrag() {
+  const { el, ghost, dx, dy, x, y } = drag, mid = y - dy + el.offsetHeight / 2;
+  ghost.style.transform = `translate(${x - dx}px, ${y - dy}px) rotate(-1.5deg)`;
+  document.querySelector('.dropline')?.remove();
+  document.querySelector('.over')?.classList.remove('over');
+  drag.drop = null;
+  if (x < -30 || x > innerWidth + 30) return;    // 창 밖으로 끌고 나가 놓으면 취소
+  const gap = (n) => { const r = n.getBoundingClientRect(); return Math.max(r.top - mid, 0, mid - r.bottom); };
+  const zone = [...document.querySelectorAll('[data-zone]')].reduce((a, b) => (gap(b) < gap(a) ? b : a));
+  const others = [...zone.querySelectorAll('.stk')].filter((n) => n !== el);
+  const before = others.find((n) => { const r = n.getBoundingClientRect(); return mid < r.top + r.height / 2; });
+  drag.drop = { zone: zone.dataset.zone, from: el.closest('[data-zone]').dataset.zone, index: before ? others.indexOf(before) : others.length };
+  zone.classList.add('over');
+  if (zone.dataset.zone !== 'pri' && zone.dataset.zone !== 'todo') return;   // 오늘·일정대기는 순서를 고르지 않음
+  const line = document.createElement('div');
+  line.className = 'dropline';
+  if (before) before.before(line); else zone.append(line);
+}
+function autoScroll() {                          // 위아래 끝에 닿으면 따라 움직임
+  if (!drag) return;
+  const v = drag.y < 40 ? -7 : drag.y > innerHeight - 40 ? 7 : 0;
+  if (v) { scrollBy(0, v); moveDrag(); }
+  requestAnimationFrame(autoScroll);
+}
+function endDrag(commit) {
+  clearTimeout(press?.timer);
+  press = null;
+  if (!drag) return;
+  const { el, ghost, drop } = drag;
+  drag = null;
+  dragged = true;                                // 놓을 때 색 꼬리가 눌린 것으로 되지 않게
+  setTimeout(() => { dragged = false; });
+  ghost.remove();
+  el.classList.remove('dragging');
+  document.body.classList.remove('drag');
+  document.querySelector('.dropline')?.remove();
+  document.querySelector('.over')?.classList.remove('over');
+  if (!commit || !drop) return;
+  const { zone, from, index } = drop, ordered = zone === 'pri' || zone === 'todo';
+  if (zone === from && !ordered) return;
+  change(() => {
+    const t = store.get(el.dataset.id);
+    if (!t || t.doneAt) return '';
+    if (ordered) store.toStack(t, index, zone === 'pri');
+    else if (zone === 'day') store.stick(t, today);
+    else store.hold(t);
+    return zone === from ? '' : `“${short(t.title)}” ${{ pri: '우선순위 칸으로', todo: 'TODO로', day: '오늘로', wait: '일정대기 칸으로' }[zone]} 옮겼어요`;
+  });
+}
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== press?.id) return;
+  if (drag) { drag.x = e.clientX; drag.y = e.clientY; return moveDrag(); }
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < (press.touch ? 10 : 5)) return;
+  if (press.touch) { clearTimeout(press.timer); press = null; } else startDrag();   // 손가락을 바로 움직이면 스크롤
+});
+document.addEventListener('pointerup', (e) => { if (e.pointerId === press?.id) endDrag(true); });
+document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.id) endDrag(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) { e.preventDefault(); endDrag(false); } });
+$('list').addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
+$('list').addEventListener('contextmenu', (e) => { if (press?.touch) e.preventDefault(); });
+
 addEventListener('storage', (e) => {              // 다이어리에서 바꾼 내용 반영
   if (e.key !== store.STORE_KEY && e.key !== null) return;
+  endDrag(false);
   undoSnap = null;
   $('toast').hidden = true;
   store.load();
@@ -118,7 +202,7 @@ addEventListener('storage', (e) => {              // 다이어리에서 바꾼 �
 });
 setInterval(() => {                              // 옆에 고정해 둔 채 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
-  if (now !== today) { today = now; render(); renderChips(); }
+  if (now !== today && !drag) { today = now; render(); renderChips(); }
 }, 5000);
 
 store.load();

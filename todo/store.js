@@ -1,6 +1,7 @@
 // 할 일 저장(localStorage)과 조작. 화면과는 무관합니다.
 // 루틴은 스티커가 아니라 틀(state.routines)이고, 붙이거나 끝낼 때마다 스티커가 하나씩 생깁니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
+// wait면 날짜 없이 다이어리 아래 일정대기 칸에 둔 스티커이고, row는 왼쪽 면부터 가로로 센 칸 번호입니다. 어느 주를 펼쳐도 같습니다.
 import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
 import { fontOf } from './fonts.js';
 import { addDays, isKey, monday, toKey, weekday } from './dates.js';
@@ -21,14 +22,14 @@ export const minOf = (ts) => { const d = new Date(ts); return d.getHours() * 60 
 function clean(t) {
   if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
   const doneAt = Number.isFinite(t.doneAt) && t.doneAt > 0 && t.doneAt < 8e15 ? t.doneAt : null;
-  const date = isKey(t.date) ? t.date : doneAt ? toKey(new Date(doneAt)) : null;
+  const date = isKey(t.date) ? t.date : doneAt ? toKey(new Date(doneAt)) : null, wait = !date && t.wait === true;
   return {
     id: typeof t.id === 'string' && /^[\w-]{1,40}$/.test(t.id) ? t.id : newId(),
     title: t.title.trim().slice(0, 300),
     note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
     color: colorId(t.color) || DEFAULT_COLOR,
-    date,
-    row: date ? int(t.row, 0, 200) : null,
+    date, wait,
+    row: date || wait ? int(t.row, 0, 200) : null,
     time: date ? int(t.time, 0, 1439) : null,
     dur: int(t.dur, 1, 1440),
     tag: typeof t.tag === 'string' ? t.tag.trim().replace(/^#/, '').slice(0, 20) : '',
@@ -77,14 +78,22 @@ function freeRow(tasks, task) {
   while (used.has(r)) r++;
   return r;
 }
+/** 일정대기 칸의 첫 빈자리 */
+function freeCell(tasks) {
+  const used = new Set(tasks.filter((t) => t.wait).map((t) => t.row));
+  let r = 0;
+  while (used.has(r)) r++;
+  return r;
+}
 /** 줄이 없거나 겹친 스티커에 빈 줄을 정해 줌 */
 function settle(tasks) {
   const used = new Set();
   for (const t of tasks) {
     const k = `${t.date}/${t.row}`;
-    if (!t.date || t.row == null) continue;
+    if (!(t.date || t.wait) || t.row == null) continue;
     if (used.has(k)) t.row = null; else used.add(k);
   }
+  tasks.filter((t) => t.wait && t.row == null).forEach((t) => { t.row = freeCell(tasks); });
   tasks.filter((t) => t.date && t.row == null).sort((a, b) => (whenOf(a) ?? 0) - (whenOf(b) ?? 0)).forEach((t) => { t.row = freeRow(tasks, t); });
 }
 
@@ -108,27 +117,35 @@ export function pickColor(c) {
 }
 export const get = (id) => state.tasks.find((t) => t.id === id);
 /** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
-export const stack = (star) => state.tasks.filter((t) => !t.date && (star == null || t.star === star));
+export const stack = (star) => state.tasks.filter((t) => !t.date && !t.wait && (star == null || t.star === star));
+export const waiting = () => state.tasks.filter((t) => t.wait).sort((a, b) => a.row - b.row);
 export const day = (date) => state.tasks.filter((t) => t.date === date);
 export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < today && !t.doneAt);
 
+const UNDATED = { date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null };
 /** 스택의 index번째로. star로 우선순위 칸과 나머지를 오감. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
 export function toStack(task, index, star = task.star) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { star, date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null });
+  Object.assign(task, { star, ...UNDATED, wait: false });
   const before = stack(star)[index];
   if (before) state.tasks.splice(state.tasks.indexOf(before), 0, task);
   else state.tasks.push(task);
 }
 /** 날짜의 row번째 줄에 붙임. 이미 있던 스티커는 한 줄씩 밀림. row를 안 주면 알맞은 빈 줄 */
 export function stick(task, date, row = null) {
-  task.date = date;
-  task.row = null;
-  if (row == null) { task.row = freeRow(state.tasks, task); return; }
-  let push = day(date).find((t) => t !== task && t.row === row);
+  Object.assign(task, { date, wait: false, row: null });
+  if (row == null) task.row = freeRow(state.tasks, task); else place(day(date), task, row);
+}
+/** 일정대기 칸의 cell번째 자리에 둠. 이미 있던 스티커는 한 칸씩 밀림. cell을 안 주면 첫 빈자리 */
+export function hold(task, cell = null) {
+  Object.assign(task, { ...UNDATED, wait: true });
+  if (cell == null) task.row = freeCell(state.tasks); else place(waiting(), task, cell);
+}
+function place(list, task, row) {
+  let push = list.find((t) => t !== task && t.row === row);
   task.row = row;
   while (push) {
-    const r = push.row + 1, next = day(date).find((t) => t !== task && t !== push && t.row === r);
+    const r = push.row + 1, next = list.find((t) => t !== task && t !== push && t.row === r);
     push.row = r;
     push = next;
   }
@@ -137,6 +154,7 @@ export function add(fields, row = null) {
   const t = clean({ ...fields, row: null });
   if (!t) return null;
   if (t.date) { state.tasks.push(t); stick(t, t.date, row); }
+  else if (t.wait) { state.tasks.push(t); hold(t, row); }
   else toStack(t, state.settings.addTo === 'top' && !t.star ? 0 : Infinity);   // 우선순위 칸에는 적은 순서대로
   return t;
 }
@@ -145,7 +163,7 @@ export function edit(task, fields) {
   const c = clean({ ...task, ...fields, dow, doneAt: fields.date ? task.doneAt : null });
   if (!c) return;
   Object.assign(task, c);
-  if (!moved) { if (!task.date && starred) toStack(task, task.star ? Infinity : 0); return; }
+  if (!moved) { if (!task.date && !task.wait && starred) toStack(task, task.star ? Infinity : 0); return; }
   if (task.date) {
     if (task.doneAt) task.doneAt = stamp(task.date, minOf(task.doneAt));
     stick(task, task.date);

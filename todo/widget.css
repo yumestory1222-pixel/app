@@ -14,10 +14,21 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 .box h2 { color: var(--red); }
 .box .ttl.star { text-decoration: none; }
 .sheet .stk { position: relative; inset: auto; height: auto; min-height: 38px; margin-bottom: 4px; }
-.sheet .stk .txt { cursor: default; user-select: text; -webkit-user-select: text; align-self: center; padding: 5px 8px; line-height: 1.2; }
+.sheet .stk .txt { align-self: center; padding: 5px 8px; line-height: 1.2; }
 .sheet .ttl { font-size: calc(18px * var(--ts)); }
 .sheet .stk .tail { font-size: calc(17px * var(--ts)); }
 .sheet .stk.new { animation: pop .25s ease-out; }
 @keyframes pop { from { transform: translateY(-10px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet .stk.new { animation: none; } }
+[data-zone] { border-radius: 6px; }
+.over { outline: 2px dashed #1d5fae; outline-offset: 1px; }
+.dropline { position: relative; height: 0; }
+.dropline::after { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; border-radius: 2px; background: #1d5fae; z-index: 3; }
+.stk.held { color: var(--ink); position: fixed; left: 0; top: 0; z-index: 60; min-height: 38px; pointer-events: none; box-shadow: 0 10px 22px #0006; }
+.stk.held .txt { align-self: center; padding: 5px 8px; line-height: 1.2; }
+.stk.held .ttl { font-size: calc(18px * var(--ts)); }
+.stk.held .tail { align-self: stretch; }
 .sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }
+/* 끌 때 글자가 선택되지 않게. 알림이 떠 있는 동안에는 맨 아래 스티커를 올려 볼 수 있게 */
+main, .toast { user-select: none; -webkit-user-select: none; }
+body:has(.toast:not([hidden])) { padding-bottom: 72px; }
