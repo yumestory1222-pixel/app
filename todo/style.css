@@ -123,7 +123,21 @@ button.chip:hover { background: #fff; }
 .right .corner::before { right: 0; background: linear-gradient(135deg, var(--fold) 0 48%, var(--lea) 50%); box-shadow: -2px -2px 4px #0002; }
 .left .corner::before { left: 0; background: linear-gradient(225deg, var(--fold) 0 48%, var(--lea) 50%); box-shadow: 2px -2px 4px #0002; }
 .corner:hover::before { width: 40px; height: 40px; }
-.todo h2 { color: var(--ink); }
+.todo h2 { color: var(--ink); padding-left: 2px; padding-bottom: 7px; gap: 3px; }
+/* TODO ↔ 루틴 */
+.todo h2 button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 12.5px; padding: 0 7px; border-radius: 5px; white-space: nowrap; color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); }
+.todo h2 button:hover { background: #ffffff80; }
+.todo h2 button[aria-pressed=true] { background: var(--acc); border-color: var(--acc); color: #fff; }
+.todo h2 button b { display: inline-block; font: 700 11px/16px var(--sans); min-width: 16px; padding: 0 4px; border-radius: 8px; text-align: center; background: var(--acc); color: #fff; }
+.todo h2 button[aria-pressed=true] b { background: #fff; color: var(--acc); }
+.freq { position: absolute; left: 4px; top: calc(var(--r) * var(--row)); height: var(--row); margin: 0; padding-bottom: 8px; display: flex; align-items: flex-end; font-size: 13.5px; font-weight: 700; color: var(--print); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-radius: 5px; overflow: hidden; background: #ffffff8c; }
+.seg button { min-width: 34px; min-height: 32px; padding: 0 9px; color: var(--acc); font-size: 14px; }
+.seg button[aria-pressed=true] { background: var(--acc); color: #fff; font-weight: 700; }
+.seg button:focus-visible { outline-offset: -3px; }
+.chips [data-md] { min-height: 34px; border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-radius: 5px; background: #fff; padding: 0 8px; }
+.when { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.when .seg button { min-height: 42px; min-width: 40px; }
 .hint { font-family: var(--hand); font-size: calc(17px * var(--fk)); color: var(--print); margin: 0; padding: 8px 10px; line-height: 1.25; }
 
 /* 스티커 */
@@ -136,6 +150,11 @@ button.chip:hover { background: #fff; }
 .stk small { font-size: calc(14px * var(--ts)); color: #5e5b54; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
 .stk .tail:empty:hover::before, .stk .tail:empty:focus-visible::before { content: '✓'; opacity: .55; }
+/* 끝낸 루틴은 흐리게, 다이어리에 미리 보이는 루틴은 점선 */
+.rtn.done .ttl { text-decoration: line-through; color: #6b6860; }
+.rtn.done .tail { opacity: .65; }
+.stk.plan { background: #fffffc99; box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--c) 72%, #000); outline-offset: -1.5px; }
+.stk.plan .tail { background: color-mix(in srgb, var(--c) 45%, transparent); }
 .stk:hover { z-index: 2; box-shadow: 0 2px 6px #0004; }
 .stk.dragging { opacity: .3; }
 .target, .dropmark { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); border: 2px dashed #1d5fae; pointer-events: none; z-index: 4; }
@@ -215,6 +234,11 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .right .ttl { font-size: calc(18.5px * var(--ts)); } .right .ttl.long { font-size: calc(16.5px * var(--ts)); }
   .right .stk .tail { font-size: calc(18px * var(--ts)); }
 }
+/* 책이 좁으면 TODO·루틴 버튼을 위아래로 */
+@media (min-width: 761px) and (max-width: 1340px) {
+  .todo h2 { flex-direction: column; align-items: stretch; justify-content: flex-end; }
+  .todo h2 button { justify-content: center; padding: 0 2px; min-height: 30px; }
+}
 /* 휴대폰: 한 면씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
   :root { --row: calc(46px * var(--grow)); --head: 88px; --pt: 11px; --px: 11px; --pb: 11px; --tail: calc(36px * var(--fs)); }
@@ -248,6 +272,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .stk .tail { font-size: calc(16.5px * var(--ts)); }
   .leaf, .leaf.fwd, .leaf.back { left: var(--px); right: var(--px); width: auto; transform-origin: 0 50%; }
   .todotop { --row: calc(44px * var(--grow)); background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 1px 2px #0003, 0 4px 10px #0000001f; touch-action: pan-y; }
-  .todotop h2 { height: 32px; padding: 0 0 9px 7px; font-size: 12px; }
+  .todotop h2 { height: 46px; padding: 0 0 6px 3px; gap: 6px; }
+  .todotop h2 button { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
   .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
 }

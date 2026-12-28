@@ -102,6 +102,22 @@
     </form>
   </dialog>
 
+  <dialog id="routineDlg" aria-labelledby="routineTitle">
+    <form id="routineForm" method="dialog" autocomplete="off">
+      <h2 id="routineTitle">루틴 수정</h2>
+      <label>루틴<input name="title" required maxlength="300"></label>
+      <div class="swatches grid" id="routineColors" role="group" aria-label="스티커 색"></div>
+      <div id="routineWhen" class="when"></div>
+      <label>예정 시각<input name="time" type="time"></label>
+      <p class="muted">이미 다이어리에 붙은 스티커는 바뀌지 않아요.</p>
+      <div class="dlgbtns">
+        <button type="button" id="delRoutine" class="danger">삭제</button>
+        <button type="button" class="ghost" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="setDlg" aria-labelledby="setTitle">
     <h2 id="setTitle">백업</h2>
     <p class="muted">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>

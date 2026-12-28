@@ -1,8 +1,9 @@
 // 할 일 저장(localStorage)과 조작. 화면과는 무관합니다.
+// 루틴은 스티커가 아니라 틀(state.routines)이고, 붙이거나 끝낼 때마다 스티커가 하나씩 생깁니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
 import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
 import { fontOf } from './fonts.js';
-import { addDays, isKey, toKey, weekday } from './dates.js';
+import { addDays, isKey, monday, toKey, weekday } from './dates.js';
 
 export const STORE_KEY = 'todo-stack-v1';
 const REPEATS = ['daily', 'weekdays', 'weekly'];
@@ -35,7 +36,23 @@ function clean(t) {
     repeat: date && REPEATS.includes(t.repeat) ? t.repeat : '',
     dow: int(t.dow, 0, 6) ?? (date ? weekday(date) : null),   // 매주 반복의 기준 요일
     doneAt,
+    routine: date && typeof t.routine === 'string' && isKey(t.slot) ? t.routine.slice(0, 40) : null,   // 루틴에서 나온 스티커: 어느 루틴의
+    slot: date && typeof t.routine === 'string' && isKey(t.slot) ? t.slot : null,                     // 어느 날 몫인지
     nextId: typeof t.nextId === 'string' ? t.nextId : null,    // 완료하면서 만든 다음 반복
+  };
+}
+export const FREQ = { daily: '매일', weekly: '매주', yearly: '매년' };
+/** 루틴 {title, color, freq, dows: 매주 하는 요일들, md: 매년 하는 날 'MM-DD', time} */
+function cleanRoutine(r) {
+  if (!r || typeof r.title !== 'string' || !r.title.trim()) return null;
+  const freq = typeof r.freq === 'string' && Object.hasOwn(FREQ, r.freq) ? r.freq : 'daily';
+  const dows = [...new Set(Array.isArray(r.dows) ? r.dows.filter((d) => int(d, 0, 6) != null) : [])].sort((a, b) => (a + 6) % 7 - (b + 6) % 7);
+  const md = typeof r.md === 'string' && isKey(`2024-${r.md}`) ? r.md : null;
+  if ((freq === 'weekly' && !dows.length) || (freq === 'yearly' && !md)) return null;
+  return {
+    id: typeof r.id === 'string' && /^[\w-]{1,40}$/.test(r.id) ? r.id : newId(),
+    title: r.title.trim().slice(0, 300), color: colorId(r.color) || DEFAULT_COLOR, freq,
+    dows: freq === 'weekly' ? dows : [], md: freq === 'yearly' ? md : null, time: int(r.time, 0, 1439),
   };
 }
 export function sanitize(data) {
@@ -47,7 +64,9 @@ export function sanitize(data) {
   const quick = [...new Set([...(Array.isArray(s.quick) ? s.quick : []), ...DEFAULT_QUICK].filter((c) => typeof c === 'string').map(colorId).filter(Boolean))].slice(0, 7);
   const color = colorId(s.color) || DEFAULT_COLOR;
   if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
-  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
+  const ids = new Set();
+  const routines = (Array.isArray(data.routines) ? data.routines : []).map(cleanRoutine).filter((r) => r && !ids.has(r.id) && ids.add(r.id));
+  return { tasks, routines, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
@@ -95,7 +114,7 @@ export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < t
 /** 스택의 index번째로. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
 export function toStack(task, index) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { date: null, row: null, time: null, repeat: '', doneAt: null });
+  Object.assign(task, { date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null });
   const before = stack()[index];
   if (before) state.tasks.splice(state.tasks.indexOf(before), 0, task);
   else state.tasks.push(task);
@@ -139,6 +158,56 @@ export function nextDate(task, today) {
   if (task.repeat === 'weekdays') while (weekday(d) % 6 === 0) d = addDays(d, 1);
   return d;
 }
+/* ---------- 루틴 ---------- */
+export const routine = (id) => state.routines.find((r) => r.id === id);
+/** 매일 → 매주(요일 순) → 매년(날짜 순). 같으면 만든 순서 */
+export const routines = (freq) => state.routines.filter((r) => r.freq === freq)
+  .sort((a, b) => (freq === 'weekly' ? (a.dows[0] + 6) % 7 - (b.dows[0] + 6) % 7 : freq === 'yearly' ? a.md.localeCompare(b.md) : 0) || (a.time ?? 1440) - (b.time ?? 1440));
+export function saveRoutine(fields, id) {
+  const r = cleanRoutine({ ...(id && routine(id)), ...fields });
+  if (!r) return null;
+  if (id) Object.assign(routine(id), r); else state.routines.push(r);
+  return r;
+}
+export function removeRoutine(id) { state.routines = state.routines.filter((r) => r.id !== id); }
+
+const yearDay = (r, y) => { const k = `${y}-${r.md}`; return isKey(k) ? k : `${y}-02-28`; };   // 2월 29일은 평년에 28일
+const due = (r, date) => (r.freq === 'daily' ? true : r.freq === 'weekly' ? r.dows.includes(weekday(date)) : yearDay(r, date.slice(0, 4)) === date);
+/** 그 날 몫으로 이미 붙인(또는 끝낸) 스티커 */
+export const made = (r, slot) => { const l = state.tasks.filter((t) => t.routine === r.id && t.slot === slot); return l.find((t) => t.doneAt) || l[0]; };
+/** 지금 할 차례 {slot, task}. 매주는 이번 주 안에서 오늘 → 지나간 날 → 남은 날 순으로 안 끝낸 것, 다 끝냈으면 마지막 것 */
+export function turnOf(r, today) {
+  let slots = [today];
+  if (r.freq === 'weekly') {
+    const days = r.dows.map((d) => addDays(monday(today), (d + 6) % 7));
+    slots = [...days.filter((d) => d === today), ...days.filter((d) => d < today).reverse(), ...days.filter((d) => d > today)];
+  } else if (r.freq === 'yearly') {
+    const y = +today.slice(0, 4), now = yearDay(r, y);
+    // 한 달 넘게 지난 날은 못 한 것으로 두고 내년 차례로
+    slots = [now < addDays(today, -30) && !made(r, now)?.doneAt ? yearDay(r, y + 1) : now];
+  }
+  const all = slots.map((slot) => ({ slot, task: made(r, slot) }));
+  return all.find((x) => !x.task?.doneAt) || all.sort((a, b) => b.task.doneAt - a.task.doneAt)[0];
+}
+/** 오늘 해야 하는데 아직 안 끝낸 루틴 수 */
+export const leftToday = (today) => state.routines.filter((r) => due(r, today) && !made(r, today)?.doneAt).length;
+/** 다이어리에 미리 보일 매주·매년 루틴 [{r, row}]. 저장하지 않고 스티커가 없는 줄에 그림만 그림. 매일은 칸이 가득 차므로 뺌 */
+export function plans(date, today) {
+  if (date < today) return [];
+  const used = new Set(day(date).map((t) => t.row));
+  return [...routines('weekly'), ...routines('yearly')].filter((r) => due(r, date) && !made(r, date)).map((r) => {
+    let row = !half(date) && (r.time ?? 0) >= 780 ? PM_ROW : 0;
+    while (used.has(row)) row++;
+    used.add(row);
+    return { r, row };
+  });
+}
+/** 루틴을 date에 붙일 스티커로 만듦. slot을 안 주면 그 날 몫, 그 날이 하는 날이 아니면 지금 차례 몫 */
+export function fromRoutine(r, date, row, today, slot) {
+  if (!slot) { const now = turnOf(r, today); slot = due(r, date) || now.task ? date : now.slot; }
+  return add({ title: r.title, color: r.color, time: r.time, date, routine: r.id, slot }, row);
+}
+
 export const stamp = (date, min) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, 0, min).getTime(); };
 
 /** date의 min분에 끝냄. 다른 곳에 있던 스티커면 그 날로 옮겨 붙임. 반복이면 다음 스티커를 만들어 둠 */

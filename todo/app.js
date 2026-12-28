@@ -16,6 +16,8 @@ let skip = new Set();                            // 입력 해석에서 끈 종�
 let undoSnap = null;
 let toastTimer = 0;
 let editing = null, editColor = '';
+let panel = 'todo';                              // 스택 칸에 보이는 것: todo | routine
+let when = null;                                 // 루틴을 적을 때 고른 주기 {freq, dows, md}
 let drag = null, press = null;
 let flipping = false;
 
@@ -26,18 +28,21 @@ const dayName = (date) => { if (!date) return 'Todo 스택'; const d = dayText(d
 
 /* ---------- 화면 ---------- */
 // 넓은 화면은 Todo 스택이 토요일 옆 칸에, 휴대폰은 다이어리 위에 있음
-const rowsOf = (wk) => rowsFor(wk, !single.matches);
-function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, !single.matches); }
+const withPanel = () => !single.matches && panel;
+const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
+function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
   paint('left'); paint('right');
   $('todoTop').hidden = !single.matches;
-  $('todoTop').innerHTML = single.matches ? todoTop(week) : '';
+  $('todoTop').innerHTML = single.matches ? todoTop(week, panel, today) : '';
   $('book').classList.toggle('show-left', side === 'left');
   $('book').classList.toggle('show-right', side === 'right');
   const n = store.overdue(today).length;
   $('overdue').hidden = !n;
   $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
   const { addTo, color, quick } = store.state.settings;
+  $('addTo').hidden = panel === 'routine';
+  $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   $('writer').style.setProperty('--c', hexOf(color));
   $('swatches').innerHTML = `${swatches(quick, color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
@@ -51,7 +56,7 @@ function goTo(wk, sd) {
   const dir = wk > week || (wk === week && sd === 'right') ? 1 : -1;
   const old = { week, side };
   const rows = Math.max(rowsOf(week), rowsOf(wk));
-  const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null, !single.matches)}</div>`;
+  const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null, withPanel())}</div>`;
   week = wk; side = sd;
   if (target && (target.date < week || target.date > addDays(week, 6))) { target = null; renderChips(); }
   if (calm.matches) return render();
@@ -144,7 +149,46 @@ function readInput() {
   if (!p.date && (p.time != null || p.repeat)) p.date = today;
   return p;
 }
+/** 루틴 스택을 볼 때의 입력: "매주 월요일 9시 분리수거"처럼 적거나 아래 버튼으로 주기를 고름 */
+const EVERY_YEAR = /(?<=^|\s)(?:매년|해마다)(?=\s|$)/;
+const EVERY = /(?<=^|\s)(?:매일|매년|해마다|평일마다|매주(?: ?[일월화수목금토]요일(?:마다)?)?)(?=\s|$)/;
+const firstWhen = () => ({ freq: 'daily', dows: [weekday(today)], md: today.slice(5) });
+function readRoutine() {
+  const raw = $('q').value, yearly = EVERY_YEAR.test(raw), w = { ...(when || firstWhen()) };
+  if (yearly) w.freq = 'yearly';
+  const off = new Set([...skip, 'dur', 'tag', 'star']);
+  let p = parse(raw.replace(EVERY_YEAR, ' '), today, new Set([...off, 'date']));
+  if (p.repeat && !yearly) w.freq = p.repeat === 'daily' ? 'daily' : 'weekly';
+  if (w.freq !== 'daily') p = parse(raw.replace(EVERY_YEAR, ' '), today, off);     // 매일이면 "3일" 같은 날짜는 글자로 둠
+  if (p.repeat === 'weekdays') w.dows = [1, 2, 3, 4, 5];
+  else if (p.date && w.freq === 'weekly') w.dows = [weekday(p.date)];
+  else if (p.date && w.freq === 'yearly') w.md = p.date.slice(5);
+  return { ...w, title: p.title, time: p.time ?? null, found: p.found };
+}
+/** 주기 고르는 버튼들. 입력 줄과 수정 창에서 같이 씀 */
+const whenPicker = (w) => `<span class="seg" role="group" aria-label="주기">${Object.entries(store.FREQ).map(([id, name]) => `<button type="button" data-freq="${id}" aria-pressed="${id === w.freq}">${name}</button>`).join('')}</span>`
+  + (w.freq === 'weekly' ? `<span class="seg" role="group" aria-label="요일">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-dow="${d}" aria-pressed="${w.dows.includes(d)}" aria-label="${WEEK[d]}요일">${WEEK[d]}</button>`).join('')}</span>` : '')
+  + (w.freq === 'yearly' ? `<input type="date" data-md value="${yearDate(w.md)}" aria-label="매년 하는 날">` : '');
+const yearDate = (md) => `${md === '02-29' ? 2024 : today.slice(0, 4)}-${md}`;
+/** 버튼을 누른 결과. 매주는 요일이 하나는 남도록 */
+function pickWhen(w, b) {
+  if (b.dataset.freq) return { ...w, freq: b.dataset.freq };
+  const d = +b.dataset.dow, dows = w.dows.includes(d) ? w.dows.filter((x) => x !== d) : [...w.dows, d];
+  return dows.length ? { ...w, dows } : w;
+}
+function setPanel(id) {
+  panel = id;
+  if (id === 'routine') target = null;
+  skip = new Set();
+  render();
+  renderChips();
+}
 function renderChips() {
+  if (panel === 'routine') {
+    const r = readRoutine();
+    $('chips').innerHTML = whenPicker(r) + (r.time != null ? `<button type="button" class="chip" data-skip="time" aria-label="${toHM(r.time)}, 해석하지 않고 글자로 두기">${toHM(r.time)}</button>` : '');
+    return;
+  }
   const p = readInput();
   if (!$('q').value.trim()) {
     $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${esc(dayName(target.date))} 빈 줄에 붙여요</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
@@ -165,16 +209,38 @@ function renderChips() {
 }
 $('q').oninput = () => { if (!$('q').value.trim()) skip = new Set(); renderChips(); };
 $('chips').onclick = (e) => {
+  const pick = e.target.closest('[data-freq], [data-dow]');
+  if (pick) {
+    const key = pick.dataset.freq ? `[data-freq=${pick.dataset.freq}]` : `[data-dow="${pick.dataset.dow}"]`;
+    const { freq, dows, md, time } = readRoutine();
+    when = pickWhen({ freq, dows, md }, pick);
+    $('q').value = $('q').value.replace(EVERY, ' ').replace(/\s+/g, ' ').trimStart();   // 적은 주기보다 누른 주기를 따름
+    renderChips();
+    return $('chips').querySelector(key)?.focus();
+  }
   const b = e.target.closest('[data-skip], [data-untarget]');
   if (!b) return;
   if (b.dataset.skip) skip.add(b.dataset.skip); else { target = null; render(); }
   renderChips();
   $('q').focus();
 };
+$('chips').onchange = (e) => {
+  if (!e.target.matches('[data-md]') || !e.target.value) return;
+  const { freq, dows } = readRoutine();
+  when = { freq, dows, md: e.target.value.slice(5) };
+};
 $('addForm').onsubmit = (e) => {
   e.preventDefault();
   const raw = $('q').value.trim();
   if (!raw) return $('q').focus();
+  if (panel === 'routine') {
+    const r = readRoutine();
+    $('q').value = '';
+    skip = new Set();
+    when = { freq: r.freq, dows: r.dows, md: r.md };   // 같은 주기로 이어서 적기 쉽게
+    change(() => { store.saveRoutine({ ...r, title: r.title || raw, color: store.state.settings.color }); return ''; });
+    return renderChips();
+  }
   const p = readInput(), at = target;
   $('q').value = '';
   skip = new Set();
@@ -236,6 +302,22 @@ $('reopen').onclick = () => {
   $('hourDlg').close();
   if (t) change(() => { store.reopen(t); return '완료를 취소했어요'; });
 };
+/** 루틴·미리보기 스티커의 id "r:루틴:날짜"를 풂 */
+function routineAt(id) {
+  if (!id.startsWith('r:')) return null;
+  const [, rid, slot] = id.split(':'), r = store.routine(rid);
+  return r && { r, slot, task: store.made(r, slot) };
+}
+/** 루틴의 색 꼬리: 안 끝냈으면 그 몫의 스티커를 오늘 칸에 만들어 끝냄 */
+function routineTail({ r, slot, task }, el) {
+  if (task) return tail(task);
+  const row = el.classList.contains('plan') && slot === today ? +el.style.getPropertyValue('--r') : null;
+  change(() => {
+    const t = store.fromRoutine(r, today, row, today, slot);
+    store.complete(t, today, nowMin(), today);
+    return `“${short(r.title)}” ${hourText(nowMin())}에 끝냈어요`;
+  });
+}
 function rollover() {
   change(() => {
     const list = store.overdue(today);
@@ -248,13 +330,23 @@ let dragEnded = 0;
 document.addEventListener('click', (e) => {
   if (Date.now() - dragEnded < 80) return;       // 끌어다 놓은 직후의 클릭은 무시
   const b = e.target.closest('[data-act]');
+  const p = e.target.closest('[data-panel]');
+  if (p) {
+    const id = p.dataset.panel;
+    setPanel(id);
+    return document.querySelector([...live(`[data-panel=${id}]`).split(', ')].find((s) => document.querySelector(s))).focus({ preventScroll: true });
+  }
   if (b) {
     if (b.dataset.act === 'rollover') return rollover();
-    const t = store.get(b.closest('[data-id]').dataset.id);
+    const el = b.closest('[data-id]'), ro = routineAt(el.dataset.id);
+    if (ro) return b.dataset.act === 'edit' ? openRoutine(ro.r) : routineTail(ro, el);
+    const t = store.get(el.dataset.id);
     return b.dataset.act === 'edit' ? openEdit(t) : tail(t);
   }
   if (e.target.matches('.slots[data-date]')) {   // 빈 줄을 누르면 그 자리에 쓰기
-    target = { date: e.target.dataset.date, row: rowAt(e.target, e.clientY) };
+    const at = { date: e.target.dataset.date, row: rowAt(e.target, e.clientY) };
+    if (panel === 'routine') setPanel('todo');   // 고른 자리에는 할 일을 적음
+    target = at;
     render(); renderChips(); $('q').focus({ preventScroll: !single.matches });
   }
 });
@@ -309,7 +401,7 @@ function dragMove() {
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
   const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
-  if (near) {
+  if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
     const isStack = 'stack' in slots.dataset;
     if (isStack) row = Math.min(row, store.stack().filter((t) => t.id !== drag.id).length);
@@ -353,6 +445,11 @@ function endDrag(commit) {
   document.body.classList.remove('drag');
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
+  const ro = routineAt(id);
+  if (ro) {                                      // 루틴을 끌어다 놓으면 그 날 할 스티커가 됨
+    if (commit && drop?.date) change(() => { store.fromRoutine(ro.r, drop.date, drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot); return `“${short(ro.r.title)}” ${dayName(drop.date)}에 붙였어요`; });
+    return;
+  }
   const t = store.get(id);
   if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.row === t.row)) return;
   const undone = t.doneAt && !drop.date;
@@ -413,6 +510,42 @@ $('delTask').onclick = () => {
   const t = store.get(editing);
   $('editDlg').close();
   if (t) change(() => { store.remove(t.id); return `“${short(t.title)}” 삭제했어요`; });
+};
+/* ---------- 루틴 수정 창 ---------- */
+let editWhen = null;
+const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
+const renderRoutineColors = () => { $('routineColors').innerHTML = swatches(ALL, editColor); };
+function openRoutine(r) {
+  editing = r.id;
+  editColor = r.color;
+  editWhen = { freq: r.freq, dows: r.dows.length ? r.dows : [weekday(today)], md: r.md || today.slice(5) };
+  const f = $('routineForm').elements;
+  f.title.value = r.title;
+  f.time.value = r.time != null ? toHM(r.time) : '';
+  renderRoutineColors();
+  renderWhen();
+  $('routineDlg').showModal();
+}
+$('routineColors').onclick = (e) => {
+  const b = e.target.closest('[data-color]');
+  if (b) { editColor = b.dataset.color; renderRoutineColors(); $('routineColors').querySelector(`[data-color=${editColor}]`).focus(); }
+};
+$('routineWhen').onclick = (e) => {
+  const b = e.target.closest('[data-freq], [data-dow]');
+  if (!b) return;
+  editWhen = pickWhen(editWhen, b);
+  renderWhen();
+  $('routineWhen').querySelector(b.dataset.freq ? `[data-freq=${b.dataset.freq}]` : `[data-dow="${b.dataset.dow}"]`).focus();
+};
+$('routineWhen').onchange = (e) => { if (e.target.matches('[data-md]') && e.target.value) editWhen.md = e.target.value.slice(5); };
+$('routineForm').onsubmit = () => {
+  const f = $('routineForm').elements;
+  if (store.routine(editing) && f.title.value.trim()) change(() => { store.saveRoutine({ ...editWhen, title: f.title.value, color: editColor, time: fromHM(f.time.value) }, editing); return ''; });
+};
+$('delRoutine').onclick = () => {
+  const r = store.routine(editing);
+  $('routineDlg').close();
+  if (r) change(() => { store.removeRoutine(r.id); return `“${short(r.title)}” 루틴을 삭제했어요`; });
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
@@ -499,7 +632,7 @@ $('importFile').onchange = async () => {
   try { data = store.sanitize(JSON.parse(await file.text())); } catch { /* 아래에서 안내 */ }
   $('setDlg').close();
   if (!data) return toast('할 일 스택 백업 파일이 아니에요. 바뀐 것은 없어요.');
-  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
+  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length + data.routines.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
 };
 
 /* ---------- 시작 ---------- */
