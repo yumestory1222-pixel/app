@@ -162,6 +162,8 @@ button.chip:hover { background: #fff; }
 .ttl { font-size: calc(21px * var(--ts)); font-weight: 700; }
 .ttl.long { font-size: calc(17.5px * var(--ts)); }
 .ttl.star { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.lnk { color: #1a56a8; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; cursor: pointer; }
+.lnk:hover { background: #d7e6fa; }
 .stk small { font-size: calc(14px * var(--ts)); color: #5e5b54; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
 .stk .tail:empty:hover::before, .stk .tail:empty:focus-visible::before { content: '✓'; opacity: .55; }
@@ -197,6 +199,17 @@ dialog input:not([type=checkbox], [type=file]), dialog select, dialog textarea {
 dialog textarea { resize: vertical; }
 dialog label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); }
 .check input { width: 20px; height: 20px; accent-color: #23221f; }
+.links { border: 1px solid #d5d0c2; border-radius: 8px; padding: 4px 10px 10px; margin: 0; min-width: 0; }
+.links legend { font-size: 13.5px; color: #55524b; padding: 0 4px; }
+.links ul { list-style: none; margin: 0; padding: 0; }
+.links li { display: flex; align-items: center; gap: 8px; font-size: 14.5px; min-height: 38px; }
+.links li a { color: #1a56a8; font-weight: 700; flex: 0 1 auto; }
+.links li span { flex: 1; min-width: 60px; color: #6a675f; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links li button { width: 34px; height: 34px; font-size: 19px; border-radius: 6px; flex: none; }
+.links li button:hover { background: #ebe7db; }
+.linkrow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 6px; margin: 4px 0 6px; }
+.err { margin: 0 0 4px; font-size: 13.5px; color: #b02525; }
+.err:empty { display: none; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dlgbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 form .dlgbtns { margin-top: 4px; }

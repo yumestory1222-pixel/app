@@ -16,12 +16,20 @@ export function rowsFor(week, withTodo, today) {
   return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, withTodo === 'routine' ? routineRows().length : withTodo ? 1 + priRows(1) + store.stack(false).length : 0) | 1;
 }
 
+/** 할 일 글자. 링크를 단 단어는 누르면 열리게(data-url) 감쌈. 겹치면 긴 단어가 먼저 */
+export function titleHtml(t) {
+  if (!t.links.length) return esc(t.title);
+  const url = new Map(t.links.map((l) => [l.word, l.url]));
+  const any = [...url.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return t.title.split(new RegExp(`(${any})`)).map((s) => (url.has(s) ? `<span class="lnk" data-url="${esc(url.get(s))}" title="${esc(url.get(s))}">${esc(s)}</span>` : esc(s))).join('');
+}
+
 export function sticker(t, row, col = 0) {
   const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean);
   const time = t.doneAt ? hourText(store.minOf(t.doneAt)) : '';
   const label = t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
   return `<div class="stk" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
-    <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.star ? ' star' : ''}${t.title.length > 8 ? ' long' : ''}">${esc(t.title)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
+    <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.star ? ' star' : ''}${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }
 

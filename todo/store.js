@@ -18,6 +18,25 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 export const minOf = (ts) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); };
 
+/** 적은 주소를 http(s) 주소로. "naver.com"처럼 적으면 https://를 붙이고, 열 수 없는 주소면 null */
+export function urlOf(text) {
+  const s = String(text ?? '').trim();
+  if (!s || /\s/.test(s) || s.length > 2000) return null;
+  try {
+    const u = new URL(/^[a-z][a-z\d+.-]*:(?!\d)/i.test(s) ? s : `https://${s}`);
+    return /^https?:$/.test(u.protocol) && (u.hostname.includes('.') || u.hostname === 'localhost') ? u.href : null;
+  } catch { return null; }
+}
+/** 할 일 속 단어에 단 링크 [{word, url}]. 할 일에 없는 단어의 링크는 버리고, 같은 단어는 마지막 것만 */
+function cleanLinks(links, title) {
+  const map = new Map();
+  for (const l of Array.isArray(links) ? links : []) {
+    const word = typeof l?.word === 'string' ? l.word.trim() : '', url = typeof l?.url === 'string' ? urlOf(l.url) : null;
+    if (word && url && title.includes(word)) { map.delete(word); map.set(word, url); }
+  }
+  return [...map].slice(-20).map(([word, url]) => ({ word, url }));
+}
+
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
 function clean(t) {
   if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
@@ -26,6 +45,7 @@ function clean(t) {
   return {
     id: typeof t.id === 'string' && /^[\w-]{1,40}$/.test(t.id) ? t.id : newId(),
     title: t.title.trim().slice(0, 300),
+    links: cleanLinks(t.links, t.title.trim().slice(0, 300)),
     note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
     color: colorId(t.color) || DEFAULT_COLOR,
     date, wait,

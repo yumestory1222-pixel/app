@@ -81,6 +81,17 @@
     <form id="editForm" method="dialog" autocomplete="off">
       <h2 id="editTitle">스티커 수정</h2>
       <label>할 일<input name="title" required maxlength="300"></label>
+      <fieldset class="links">
+        <legend>단어에 링크 달기</legend>
+        <ul id="linkList"></ul>
+        <div class="linkrow">
+          <input name="word" maxlength="300" placeholder="단어" aria-label="링크를 달 단어">
+          <input name="url" maxlength="2000" inputmode="url" placeholder="주소 붙여넣기" aria-label="링크 주소">
+          <button type="button" id="addLink" class="ghost">달기</button>
+        </div>
+        <p id="linkMsg" class="err" role="alert"></p>
+        <p class="muted">할 일에서 단어를 드래그해 선택하면 단어 칸에 들어가요. 비워 두면 할 일 전체에 달려요.</p>
+      </fieldset>
       <div class="swatches grid" id="editColors" role="group" aria-label="스티커 색"></div>
       <div class="two">
         <label>날짜<input name="date" type="date"></label>
