@@ -18,7 +18,7 @@
   --tail: calc(50px * var(--fs));
   --sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --hand: var(--font, "Noto Sans KR"), var(--sans);   /* 스티커 글씨. --font = 꾸미기에서 고른 글꼴 */
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;   /* 요일 옆 날짜 숫자 */
   color-scheme: light;
 }
 /* 종이색: 화면 전체(html)와 고르기 버튼에 같이 쓰임 */
@@ -96,8 +96,8 @@ button.chip:hover { background: #ffffff33; }
 .slots[data-stack] { cursor: default; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
-.hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--serif); color: var(--print); }
-.page footer { height: 50px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--serif); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
+.hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--sans); color: var(--print); }
+.page footer { height: 50px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
 .left .corner { left: 0; } .right .corner { right: 0; }
