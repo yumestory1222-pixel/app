@@ -54,9 +54,10 @@ export function page(side, week, rows, today, target, withTodo) {
     const each = (rows - 1) / 2;
     cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(week, rows) : ''}`;
   }
+  const thu = fromKey(addDays(week, 3));          // 달·해가 바뀌는 주는 목요일 기준 (주차와 같은 기준)
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
-    : `<span>${MONTH_EN[fromKey(addDays(week, 3)).getMonth()]}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
+    : `<span>${MONTH_EN[thu.getMonth()]} ${thu.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
   const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
   return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div><footer>${foot}</footer>`;
 }
