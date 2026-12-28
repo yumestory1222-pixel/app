@@ -167,6 +167,8 @@ button.chip:hover { background: #fff; }
 .ttl.long { font-size: calc(17.5px * var(--ts)); }
 .clip:has(.lnk) { padding-bottom: 3px; }   /* 한 줄일 때 밑줄이 잘리지 않게 */
 .lnk { color: #1a56a8; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; cursor: pointer; }
+.lnk.go { display: inline-block; padding: 3px 5px 3px 3px; margin: -3px 0 -3px -3px; vertical-align: -3px; border-radius: 5px; line-height: 0; }
+.lnk.go svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .lnk:hover { background: #d7e6fa; }
 .stk small { font-size: calc(14px * var(--ts)); color: #5e5b54; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }

@@ -510,44 +510,22 @@ function openEdit(t) {
   f.note.value = t.note;
   f.star.checked = t.star;
   editLinks = [...t.links];
-  f.word.value = f.url.value = '';
+  f.url.value = t.url || '';
   $('linkMsg').textContent = '';
   renderLinks();
   $('editDlg').showModal();
 }
-/* 단어에 링크 달기: 할 일에서 단어를 끌어 선택하면 단어 칸에 들어감. 선택한 채 주소를 붙여넣어도 됨 */
+/* 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만 */
 let editLinks = [];
 function renderLinks() {
   const title = $('editForm').elements.title.value;
   $('linkList').innerHTML = editLinks.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${title.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
 }
-/** 단어 칸과 주소 칸에 적은 것을 링크로. 잘못 적었으면 이유를 알리고 false */
-function addLink() {
-  const f = $('editForm').elements, title = f.title.value.trim(), word = f.word.value.trim() || title, url = store.urlOf(f.url.value);
-  const wrong = !title ? [f.title, '할 일을 먼저 적어 주세요.'] : !title.includes(word) ? [f.word, `할 일에 “${word}”가 없어요. 할 일에 있는 단어를 적어 주세요.`] : !url ? [f.url, '주소를 확인해 주세요. 예: naver.com'] : null;
-  $('linkMsg').textContent = wrong ? wrong[1] : '';
-  if (wrong) { wrong[0].focus(); return false; }
-  editLinks = [...editLinks.filter((l) => l.word !== word), { word, url }];
-  f.word.value = f.url.value = '';
-  renderLinks();
-  return true;
-}
-const picked = () => { const { title } = $('editForm').elements; return title.value.slice(title.selectionStart, title.selectionEnd).trim(); };
-$('editForm').elements.title.addEventListener('select', () => { const w = picked(); if (w) $('editForm').elements.word.value = w; });
 $('editForm').elements.title.addEventListener('input', renderLinks);
-$('editForm').elements.title.addEventListener('paste', (e) => {
-  const text = e.clipboardData.getData('text').trim(), word = picked();
-  if (!word || !/^https?:\/\//i.test(text) || !store.urlOf(text)) return;
-  e.preventDefault();
-  Object.assign($('editForm').elements.word, { value: word });
-  $('editForm').elements.url.value = text;
-  addLink();
-});
-for (const k of ['word', 'url']) $('editForm').elements[k].addEventListener('input', () => { $('linkMsg').textContent = ''; });
-$('addLink').onclick = () => { if (addLink()) $('editForm').elements.word.focus(); };
+$('editForm').elements.url.addEventListener('input', () => { $('linkMsg').textContent = ''; });
 $('linkList').onclick = (e) => {
   const b = e.target.closest('[data-unlink]');
-  if (b) { editLinks.splice(+b.dataset.unlink, 1); renderLinks(); $('editForm').elements.word.focus(); }
+  if (b) { editLinks.splice(+b.dataset.unlink, 1); renderLinks(); $('editForm').elements.url.focus(); }
 };
 $('editColors').onclick = (e) => {
   const b = e.target.closest('[data-color]');
@@ -555,13 +533,14 @@ $('editColors').onclick = (e) => {
 };
 $('editForm').onsubmit = (e) => {
   const t = store.get(editing), f = $('editForm').elements;
-  if (f.url.value.trim() && !addLink()) return e.preventDefault();   // "달기"를 안 누르고 저장해도 담음
+  const url = store.urlOf(f.url.value);
+  if (f.url.value.trim() && !url) { e.preventDefault(); $('linkMsg').textContent = '주소를 확인해 주세요. 예: naver.com'; return f.url.focus(); }
   if (!t || !f.title.value.trim()) return;
   const was = t.date;
   change(() => {
     store.edit(t, {
       title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
-      repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, star: f.star.checked,
+      repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, url, star: f.star.checked,
     });
     return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
   });
