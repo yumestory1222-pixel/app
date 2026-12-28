@@ -1,5 +1,5 @@
 // 다이어리 한 면을 HTML로 그림. 왼쪽: 월·화·수 / 오른쪽: 목·금·토/일(위아래 절반씩)·Todo 스택
-import { addDays, dayText, durText, fromKey, hourText, toHM, weekday, weekNo, DAY_EN, MONTH_EN, WEEK } from './dates.js';
+import { addDays, dayText, durText, fromKey, hourText, toHM, weekday, weekNo, MONTH_EN, WEEK } from './dates.js';
 import { hexOf } from './colors.js';
 import * as store from './store.js';
 
@@ -28,20 +28,20 @@ function dayCol(date, rows, today, target, cls = '') {
   const body = store.day(date).map((t) => sticker(t, t.row)).join('');
   const mark = target?.date === date ? `<div class="target" style="--r:${target.row}"></div>` : '';
   return `<section class="daycol ${cls}${date === today ? ' today' : ''}" aria-label="${dayText(date, today).full}">
-    <h2><b>${d.getDate()}</b> ${DAY_EN[weekday(date)]}</h2>
+    <h2><b>${d.getDate()}</b> ${WEEK[weekday(date)]}요일</h2>
     <div class="slots" data-date="${date}" style="--n:${rows}">${mark}${body}</div></section>`;
 }
 const hours = () => Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => `<i style="--r:${i}">${FIRST_HOUR + i}</i>`).join('');
 
 /** Todo 스택. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰에서 다이어리 위에 놓을 때) */
-export function todo(rows, cols = 1) {
+export function todo(week, rows, cols = 1) {
   const list = store.stack();
-  return `<section class="daycol todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <b>${list.length || ''}</b></h2>
+  return `<section class="daycol todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <span>${weekNo(week)}주</span></h2>
     <div class="slots" data-stack data-cols="${cols}" style="--n:${rows}">${list.map((t, i) => sticker(t, Math.floor(i / cols), i % cols)).join('')}
     ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
 }
 export const TOP_COLS = 3;
-export const todoTop = () => todo(Math.floor(store.stack().length / TOP_COLS) + 1, TOP_COLS);   // 끝에 놓을 빈자리 하나는 늘 남김
+export const todoTop = (week) => todo(week, Math.floor(store.stack().length / TOP_COLS) + 1, TOP_COLS);   // 끝에 놓을 빈자리 하나는 늘 남김
 
 export function page(side, week, rows, today, target, withTodo) {
   const col = (i, n = rows, cls = '') => dayCol(addDays(week, i), n, today, target, cls);
@@ -49,7 +49,7 @@ export function page(side, week, rows, today, target, withTodo) {
   if (side === 'left') cols = [0, 1, 2].map((i) => col(i)).join('');
   else {
     const each = (rows - 1) / 2;
-    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(rows) : ''}`;
+    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(week, rows) : ''}`;
   }
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`

@@ -31,7 +31,7 @@ function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(
 function render() {
   paint('left'); paint('right');
   $('todoTop').hidden = !single.matches;
-  $('todoTop').innerHTML = single.matches ? todoTop() : '';
+  $('todoTop').innerHTML = single.matches ? todoTop(week) : '';
   $('book').classList.toggle('show-left', side === 'left');
   $('book').classList.toggle('show-right', side === 'right');
   const n = store.overdue(today).length;

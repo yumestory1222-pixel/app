@@ -12,7 +12,6 @@ export const toHM = (min) => `${p2(Math.floor(min / 60) % 24)}:${p2(min % 60)}`;
 export const fromHM = (s) => { const m = /^(\d\d):(\d\d)/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
 
 export const monday = (k) => addDays(k, -((weekday(k) + 6) % 7));
-export const DAY_EN = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 export const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** ISO 주 번호 (그 주 목요일이 속한 해 기준). mon = 월요일 날짜 */
 export function weekNo(mon) {
