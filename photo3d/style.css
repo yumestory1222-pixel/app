@@ -49,8 +49,6 @@ svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width:
 .tabs { display: flex; align-items: center; gap: 18px; padding: 0 16px 8px; }
 .tab { font-size: 14px; color: var(--muted); padding: 4px 2px; border-bottom: 2px solid transparent; }
 .tab.active { color: var(--fg); border-color: var(--accent); font-weight: 700; }
-.tab i { font-style: normal; font-size: 11px; color: #000; background: var(--accent); border-radius: 99px; padding: 0 6px; margin-left: 2px; }
-.tab i:empty { display: none; }
 .tab-random { margin-left: auto; font-size: 13px; background: var(--chip); padding: 5px 12px; border-radius: 99px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 10px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }

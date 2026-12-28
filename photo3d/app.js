@@ -1,4 +1,4 @@
-import { Renderer, MOTIONS, EFFECTS, GRADES } from './renderer.js';
+import { Renderer, MOTIONS, GRADES } from './renderer.js';
 import { estimateDepth } from './depth.js';
 import { exportVideo } from './export.js';
 
@@ -6,13 +6,13 @@ const $ = (id) => document.getElementById(id);
 const el = {
   stage: $('stage'), viewport: $('viewport'), view: $('view'), picker: $('picker'), panel: $('panel'),
   file: $('file'), file2: $('file2'), busy: $('busy'), busyText: $('busyText'), busyBar: $('busyBar'), busySub: $('busySub'),
-  toast: $('toast'), motions: $('motions'), effects: $('effects'), grades: $('grades'), fxCount: $('fxCount'), btnRandom: $('btnRandom'), amount: $('amount'), amountVal: $('amountVal'), depth: $('depth'), depthVal: $('depthVal'),
+  toast: $('toast'), motions: $('motions'), grades: $('grades'), btnRandom: $('btnRandom'), amount: $('amount'), amountVal: $('amountVal'), depth: $('depth'), depthVal: $('depthVal'),
   duration: $('duration'), ratio: $('ratio'), quality: $('quality'), btnMake: $('btnMake'), btnDepth: $('btnDepth'),
   result: $('result'), resultVideo: $('resultVideo'), resultInfo: $('resultInfo'), btnShare: $('btnShare'), btnSave: $('btnSave'),
   btnResultClose: $('btnResultClose'),
 };
 
-const state = { motion: 'zoom', effects: new Set(), grade: 'none', amount: 0.55, image: null, playing: false, exporting: false, startTime: 0, resultUrl: null, resultFile: null };
+const state = { motion: 'zoom', grade: 'none', amount: 0.55, image: null, playing: false, exporting: false, startTime: 0, resultUrl: null, resultFile: null };
 let renderer;
 try { renderer = new Renderer(el.view); } catch (e) { showError(e.message); }
 
@@ -25,27 +25,11 @@ function chip(parent, id, name, onClick) {
   return b;
 }
 for (const m of MOTIONS) chip(el.motions, m.id, m.name, () => { state.motion = m.id; refreshChips(); state.startTime = performance.now(); });
-chip(el.effects, 'none', '없음', () => { state.effects.clear(); refreshChips(); });
-for (const f of EFFECTS) chip(el.effects, f.id, f.name, () => toggleEffect(f));
 for (const g of GRADES) chip(el.grades, g.id, g.name, () => { state.grade = g.id; refreshChips(); });
-
-// 효과는 같은 묶음(렌즈 / 공기 / 입자) 안에서는 하나만, 다른 묶음끼리는 함께
-function toggleEffect(f) {
-  if (state.effects.has(f.id)) state.effects.delete(f.id);
-  else {
-    for (const o of EFFECTS) if (o.group === f.group) state.effects.delete(o.id);
-    state.effects.add(f.id);
-  }
-  refreshChips();
-  state.startTime = performance.now();
-}
 
 function refreshChips() {
   el.motions.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.dataset.id === state.motion));
-  el.effects.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active',
-    c.dataset.id === 'none' ? state.effects.size === 0 : state.effects.has(c.dataset.id)));
   el.grades.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c.dataset.id === state.grade));
-  el.fxCount.textContent = state.effects.size || '';
 }
 refreshChips();
 
@@ -59,15 +43,10 @@ document.querySelectorAll('.tab').forEach((tab) => {
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 el.btnRandom.onclick = () => {
   state.motion = pick(MOTIONS).id;
-  state.effects.clear();
-  for (const group of ['lens', 'air', 'particle']) {
-    if (Math.random() < 0.45) state.effects.add(pick(EFFECTS.filter((f) => f.group === group)).id);
-  }
   state.grade = Math.random() < 0.7 ? pick(GRADES.slice(1)).id : 'none';
   refreshChips();
   state.startTime = performance.now();
   const names = [MOTIONS.find((m) => m.id === state.motion).name,
-    ...EFFECTS.filter((f) => state.effects.has(f.id)).map((f) => f.name),
     ...(state.grade !== 'none' ? [GRADES.find((g) => g.id === state.grade).name] : [])];
   toast(names.join(' + '));
 };
@@ -179,7 +158,7 @@ function loop(now) {
 }
 
 function renderOpts(a) {
-  return { motion: state.motion, amount: state.amount, outAspect: a, seconds: Number(el.duration.value), effects: state.effects, grade: state.grade };
+  return { motion: state.motion, amount: state.amount, outAspect: a, seconds: Number(el.duration.value), grade: state.grade };
 }
 
 // ---- 영상 만들기 ----
