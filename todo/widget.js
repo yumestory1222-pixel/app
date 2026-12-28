@@ -65,6 +65,7 @@ function readInput() {
 const nameOf = (date) => { const d = dayText(date, today); return d.near ? `${d.near} (${WEEK[weekday(date)]})` : d.full; };
 function renderChips() {
   const p = readInput();
+  document.querySelector('.writer').classList.toggle('pri-on', p.star);
   const chip = (kind, text) => (p.found.includes(kind) ? `<button type="button" class="chip" data-skip="${kind}" aria-label="${esc(text)}, 해석하지 않고 글자로 두기">${esc(text)}</button>` : `<span class="chip">${esc(text)}</span>`);
   $('chips').innerHTML = $('q').value.trim() ? [
     chip('date', p.date ? nameOf(p.date) : p.star ? '우선순위 칸' : 'Todo 스택'),

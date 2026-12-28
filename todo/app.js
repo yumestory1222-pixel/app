@@ -184,6 +184,7 @@ function setPanel(id) {
   renderChips();
 }
 function renderChips() {
+  $('writer').classList.toggle('pri-on', panel !== 'routine' && !!readInput().star);   // 우선순위로 적는 중이면 빨간 테두리
   if (panel === 'routine') {
     const r = readRoutine();
     $('chips').innerHTML = whenPicker(r) + (r.time != null ? `<button type="button" class="chip" data-skip="time" aria-label="${toHM(r.time)}, 해석하지 않고 글자로 두기">${toHM(r.time)}</button>` : '');
