@@ -132,7 +132,7 @@ function change(fn, dropped) {
   else { undoSnap = null; $('toast').hidden = true; }
 }
 $('undo').onclick = () => {
-  if (undoSnap) { store.restore(undoSnap); undoSnap = null; store.save(); render(); }
+  if (undoSnap) { const look = store.state.settings; store.restore(undoSnap); store.state.settings = look; undoSnap = null; store.save(); render(); }
   $('toast').hidden = true;
 };
 const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
@@ -416,7 +416,22 @@ $('delTask').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-/* ---------- 글꼴 ---------- */
+/* ---------- 글꼴·크기 ---------- */
+function applySize() {
+  const { size } = store.state.settings, { min, max } = store.SIZE;
+  document.documentElement.style.setProperty('--fs', size / 100);
+  $('sizeNow').textContent = `${size}%`;
+  document.querySelector('[data-size="-1"]').disabled = size <= min;
+  document.querySelector('[data-size="1"]').disabled = size >= max;
+}
+function applyLook() { applySize(); applyFont(store.state.settings.font); }
+document.querySelector('.sizer').onclick = (e) => {
+  const d = e.target.closest('[data-size]')?.dataset.size, s = store.state.settings, { min, max, step } = store.SIZE;
+  if (d == null) return;
+  s.size = +d ? Math.min(max, Math.max(min, s.size + d * step)) : 100;
+  store.save();
+  applySize();
+};
 const fontNote = (id) => {
   const f = fontOf(id);
   $('fontNote').innerHTML = f ? `${esc(f.name)} © ${esc(f.by)}, <a href="https://www.kogl.or.kr" target="_blank" rel="noopener">공공누리</a> 글꼴` : 'Gaegu, Google Fonts (OFL)';
@@ -466,7 +481,7 @@ $('importFile').onchange = async () => {
   try { data = store.sanitize(JSON.parse(await file.text())); } catch { /* 아래에서 안내 */ }
   $('setDlg').close();
   if (!data) return toast('할 일 스택 백업 파일이 아니에요. 바뀐 것은 없어요.');
-  change(() => { store.restore(JSON.stringify(data)); applyFont(store.state.settings.font); return `백업에서 ${data.tasks.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
+  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
 };
 
 /* ---------- 시작 ---------- */
@@ -476,7 +491,7 @@ addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내
   undoSnap = null;
   $('toast').hidden = true;
   store.load();
-  applyFont(store.state.settings.font);
+  applyLook();
   render();
 });
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
@@ -492,7 +507,7 @@ setInterval(tick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
 store.load();
-applyFont(store.state.settings.font);
+applyLook();
 render();
 renderChips();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -27,7 +27,7 @@
         <button class="deskbtn icon" data-turn="-1" aria-label="앞으로 넘기기"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
         <button class="deskbtn" id="goToday">이번 주</button>
         <button class="deskbtn icon" data-turn="1" aria-label="다음으로 넘기기"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-        <button class="deskbtn" id="openFonts">글꼴</button>
+        <button class="deskbtn" id="openFonts">글씨</button>
         <button class="deskbtn" id="openSettings">백업</button>
       </nav>
       <div class="under">
@@ -55,8 +55,11 @@
   </dialog>
 
   <dialog id="fontDlg" class="wide" aria-labelledby="fontTitle">
-    <h2 id="fontTitle">글꼴 고르기</h2>
-    <div class="sample" aria-hidden="true"><span>주간회의 자료 만들기</span><b>10시</b></div>
+    <h2 id="fontTitle">글씨 바꾸기</h2>
+    <div class="sample" aria-hidden="true"><span>주간회의 준비</span><b>10시</b></div>
+    <div class="sizer" role="group" aria-label="글씨 크기"><span>크기</span>
+      <button class="ghost" data-size="-1" aria-label="글씨 작게">−</button><output id="sizeNow" aria-live="polite"></output><button class="ghost" data-size="1" aria-label="글씨 크게">+</button>
+      <button class="ghost" data-size="0">원래대로</button></div>
     <p id="fontNote" class="muted" role="status"></p>
     <div id="fontList" class="fontlist" role="group" aria-label="글꼴"></div>
     <div class="dlgbtns"><button class="primary" data-close>닫기</button></div>
