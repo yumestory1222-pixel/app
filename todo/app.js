@@ -1,5 +1,5 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
-import { esc, page, REPEAT, rowsFor } from './book.js';
+import { esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -24,9 +24,13 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 const dayName = (date) => { if (!date) return 'Todo 스택'; const d = dayText(date, today); return d.near || d.full; };
 
 /* ---------- 화면 ---------- */
-function paint(which, wk = week, rows = rowsFor(wk)) { $(which).innerHTML = page(which, wk, rows, today, target); }
+// 넓은 화면은 Todo 스택이 토요일 옆 칸에, 휴대폰은 다이어리 위에 있음
+const rowsOf = (wk) => rowsFor(wk, !single.matches);
+function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, !single.matches); }
 function render() {
   paint('left'); paint('right');
+  $('todoTop').hidden = !single.matches;
+  $('todoTop').innerHTML = single.matches ? todoTop() : '';
   $('book').classList.toggle('show-left', side === 'left');
   $('book').classList.toggle('show-right', side === 'right');
   const n = store.overdue(today).length;
@@ -45,8 +49,8 @@ function goTo(wk, sd) {
   if (flipping || (wk === week && (sd === side || !single.matches))) return;
   const dir = wk > week || (wk === week && sd === 'right') ? 1 : -1;
   const old = { week, side };
-  const rows = Math.max(rowsFor(week), rowsFor(wk));
-  const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null)}</div>`;
+  const rows = Math.max(rowsOf(week), rowsOf(wk));
+  const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null, !single.matches)}</div>`;
   week = wk; side = sd;
   if (target && (target.date < week || target.date > addDays(week, 6))) { target = null; renderChips(); }
   if (calm.matches) return render();
@@ -100,14 +104,16 @@ function toast(msg, undo = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
 }
+/** 넘어가는 장(.leaf)을 뺀, 지금 펼쳐진 곳에서 찾는 선택자 */
+const live = (s) => `#book > .page ${s}, #todoTop ${s}`;
 /** 스티커가 옮겨 붙는 모습 */
-const rects = () => new Map([...$('book').querySelectorAll(':scope > .page .stk')].map((n) => [n.dataset.id, n.getBoundingClientRect()]));
+const rects = () => new Map([...document.querySelectorAll(live('.stk'))].map((n) => [n.dataset.id, n.getBoundingClientRect()]));
 function slide(from) {
   if (calm.matches) return;
   for (const [id, r] of rects()) {
     const o = from.get(id);
     if (!o || !o.width || !r.width || (Math.abs(o.x - r.x) < 1 && Math.abs(o.y - r.y) < 1)) continue;
-    const el = $('book').querySelector(`:scope > .page [data-id="${id}"]`);
+    const el = document.querySelector(live(`[data-id="${id}"]`));
     el.animate([{ transform: `translate(${o.x - r.x}px, ${o.y - r.y}px)`, zIndex: 9 }, { transform: 'none', zIndex: 9 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)' });
   }
 }
@@ -174,7 +180,7 @@ $('addForm').onsubmit = (e) => {
   target = null;
   change(() => {
     const t = store.add({ ...p, title: p.title || raw, color: store.state.settings.color }, at && at.date === p.date ? at.row : null);
-    const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : !single.matches || side === 'right';
+    const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : true;
     return seen ? '' : `${dayName(t.date)}에 붙였어요`;
   });
   renderChips();
@@ -257,10 +263,10 @@ function rowAt(slots, y) {
   const r = slots.getBoundingClientRect(), n = +slots.style.getPropertyValue('--n');
   return Math.max(0, Math.min(n - 1, Math.floor((y - r.top) / (r.height / n))));
 }
-$('book').addEventListener('pointerdown', (e) => {
+$('stage').addEventListener('pointerdown', (e) => {
   if (e.button || drag || flipping || !e.isPrimary) return;
   const el = e.target.closest('.stk');
-  press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', el, pointer: e.pointerId, timer: 0 };
+  press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', el, pointer: e.pointerId, timer: 0, inBook: $('book').contains(e.target) };
   if (el && press.touch) {
     press.timer = setTimeout(() => startDrag(press.x, press.y), 230);
     // 끄는 동안 화면이 스크롤되지 않게. 책장이 넘어가 원래 스티커가 사라져도 이 요소로 계속 전달됨
@@ -286,13 +292,16 @@ function startDrag(x, y) {
 const REACH = 90;
 function nearest(x, y) {
   let best = null;
-  for (const slots of $('book').querySelectorAll(':scope > .page .slots')) {
+  for (const slots of document.querySelectorAll(live('.slots'))) {
     const r = slots.getBoundingClientRect();
     if (!r.width) continue;                      // 휴대폰에서 안 보이는 면
     const gap = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
     if (!best || gap < best.gap) best = { slots, gap };
   }
-  return best && best.gap <= REACH ? { slots: best.slots, row: rowAt(best.slots, y) } : null;
+  if (!best || best.gap > REACH) return null;
+  const r = best.slots.getBoundingClientRect(), cols = +best.slots.dataset.cols || 1;
+  const col = Math.max(0, Math.min(cols - 1, Math.floor((x - r.left) / (r.width / cols))));
+  return { slots: best.slots, row: rowAt(best.slots, y) * cols + col, cols };
 }
 function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
@@ -300,15 +309,15 @@ function dragMove() {
   drag.drop = null;
   const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near) {
-    let { slots, row } = near;
+    let { slots, row, cols } = near;
     const isStack = 'stack' in slots.dataset;
     if (isStack) row = Math.min(row, store.stack().filter((t) => t.id !== drag.id).length);
     drag.drop = { date: isStack ? null : slots.dataset.date, row };
-    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${row}"></div>`);
+    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
-  const edge = drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
+  const edge = drag.y < b.top ? 0 : drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
   if (!edge) drag.edgeReady = true;              // 가장자리에 있던 스티커를 집자마자 넘어가지 않게
   if (drag.edgeReady && edge !== drag.edge) {
     clearTimeout(drag.edgeTimer);
@@ -360,12 +369,12 @@ document.addEventListener('pointerup', (e) => {
   if (e.pointerId !== press?.pointer) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
   if (drag && flipping) { drag.released = true; press = null; return; }   // 넘어가는 중에 놓으면 다 넘어간 뒤 붙임
-  const swipe = !drag && press.touch && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5;
+  const swipe = !drag && press.touch && press.inBook && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5;
   endDrag(true);
   if (swipe) { dragEnded = Date.now(); turn(dx < 0 ? 1 : -1); }
 });
 document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.pointer) endDrag(false); });
-$('book').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
+$('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
 /* ---------- 수정 창 ---------- */
 function openEdit(t) {

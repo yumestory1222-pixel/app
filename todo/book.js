@@ -9,16 +9,16 @@ const MIN_ROWS = 15, FIRST_HOUR = 8, LAST_HOUR = 20;
 
 const span = (date) => Math.max(0, ...store.day(date).map((t) => t.row + 1));
 /** 이 주를 다 그리는 데 필요한 줄 수. 토·일이 똑같이 나뉘도록(가운데 한 줄은 일요일 제목) 늘 홀수 */
-export function rowsFor(week) {
+export function rowsFor(week, withTodo) {
   const [weekdays, weekend] = [[0, 1, 2, 3, 4], [5, 6]].map((l) => Math.max(...l.map((i) => span(addDays(week, i)))));
-  return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, store.stack().length) | 1;
+  return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, withTodo ? store.stack().length : 0) | 1;
 }
 
-export function sticker(t, row) {
+export function sticker(t, row, col = 0) {
   const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean);
   const time = t.doneAt ? hourText(store.minOf(t.doneAt)) : '';
   const label = t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
-  return `<div class="stk" data-id="${t.id}" style="--r:${row}; --c:${hexOf(t.color)}">
+  return `<div class="stk" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
     <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.star ? ' star' : ''}${t.title.length > 8 ? ' long' : ''}">${esc(t.title)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }
@@ -33,16 +33,23 @@ function dayCol(date, rows, today, target, cls = '') {
 }
 const hours = () => Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => `<i style="--r:${i}">${FIRST_HOUR + i}</i>`).join('');
 
-export function page(side, week, rows, today, target) {
+/** Todo 스택. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰에서 다이어리 위에 놓을 때) */
+export function todo(rows, cols = 1) {
+  const list = store.stack();
+  return `<section class="daycol todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <b>${list.length || ''}</b></h2>
+    <div class="slots" data-stack data-cols="${cols}" style="--n:${rows}">${list.map((t, i) => sticker(t, Math.floor(i / cols), i % cols)).join('')}
+    ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
+}
+export const TOP_COLS = 3;
+export const todoTop = () => todo(Math.floor(store.stack().length / TOP_COLS) + 1, TOP_COLS);   // 끝에 놓을 빈자리 하나는 늘 남김
+
+export function page(side, week, rows, today, target, withTodo) {
   const col = (i, n = rows, cls = '') => dayCol(addDays(week, i), n, today, target, cls);
   let cols;
   if (side === 'left') cols = [0, 1, 2].map((i) => col(i)).join('');
   else {
-    const each = (rows - 1) / 2, list = store.stack();
-    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>
-      <section class="daycol todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <b>${list.length || ''}</b></h2>
-      <div class="slots" data-stack style="--n:${rows}">${list.map((t, i) => sticker(t, i)).join('')}
-      ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
+    const each = (rows - 1) / 2;
+    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(rows) : ''}`;
   }
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`

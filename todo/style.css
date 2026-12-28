@@ -67,9 +67,6 @@ button.chip:hover { background: #ffffff33; }
 .page.left::after { background: linear-gradient(270deg, #0000003b, #00000012 3%, transparent 11%); }
 .page.right::after { background: linear-gradient(90deg, #0000003b, #00000012 3%, transparent 11%); }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.right .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.right { --tail: 42px; }
-.todo { border-left: 1px solid #b9b5a8; padding-left: 5px; }
 .daycol h2 { margin: 0; height: var(--head); padding: 0 0 14px 20px; display: flex; align-items: flex-end; gap: 7px; font: 400 12px/1 var(--serif); letter-spacing: .08em; color: var(--print); white-space: nowrap; }
 .daycol h2 b { font-size: 19px; line-height: .8; font-weight: 400; letter-spacing: 0; }
 .daycol.today h2 { color: var(--red); }
@@ -97,8 +94,6 @@ button.chip:hover { background: #ffffff33; }
 .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ttl { font-size: 21px; font-weight: 700; }
 .ttl.long { font-size: 17.5px; }
-.right .ttl { font-size: 18.5px; } .right .ttl.long { font-size: 16.5px; }
-.right .stk .tail { font-size: 18px; }
 .ttl.star { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .stk small { font-size: 14px; color: #5e5b54; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); font-family: var(--hand); font-size: 20px; font-weight: 700; white-space: nowrap; color: #1b1a17; }
@@ -148,7 +143,15 @@ form .dlgbtns { margin-top: 4px; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 70; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 24px); background: #23221f; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 14.5px; box-shadow: 0 8px 30px #0008; }
 .toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; padding: 4px; }
 
-/* 휴대폰: 한 면씩 */
+/* 넓은 화면: 오른쪽 면은 Todo까지 네 칸 */
+@media (min-width: 761px) {
+  .right .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .right { --tail: 42px; }
+  .todo { border-left: 1px solid #b9b5a8; padding-left: 5px; }
+  .right .ttl { font-size: 18.5px; } .right .ttl.long { font-size: 16.5px; }
+  .right .stk .tail { font-size: 18px; }
+}
+/* 휴대폰: 한 면씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
   :root { --row: 46px; --head: 56px; --tail: 36px; }
   #app { padding: calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 70px); }
@@ -173,15 +176,10 @@ form .dlgbtns { margin-top: 4px; }
   .stk { right: 3px; }
   .stk .txt { padding: 0 2px 0 5px; }
   .ttl { font-size: 16.5px; } .ttl.long { font-size: 14.5px; }
-  .right { --tail: 27px; }
-  .right .daycol h2 { padding-left: 8px; font-size: 8px; gap: 3px; letter-spacing: 0; }
-  .right .daycol h2 b { font-size: 15px; }
-  .right .clip, .right .ttl, .right .ttl.long { font-size: 13.5px; line-height: 14px; }
-  .right .clip { -webkit-line-clamp: 3; }
-  .right .stk small { font-size: 11.5px; line-height: 14px; }
-  .right .stk .tail { font-size: 14px; }
-  .todo { padding-left: 3px; }
   .stk small { font-size: 12.5px; }
   .stk .tail { font-size: 16.5px; }
   .leaf, .leaf.fwd, .leaf.back { left: 5px; right: 5px; top: 5px; bottom: 5px; width: auto; transform-origin: 0 50%; }
+  .todotop { --row: 44px; background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 3px 8px #0005; touch-action: pan-y; }
+  .todotop h2 { height: 32px; padding: 0 0 9px 7px; font-size: 12px; }
+  .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
 }
