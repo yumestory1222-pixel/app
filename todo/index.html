@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="description" content="할 일을 날짜별로 쌓아 두고 맨 위부터 하나씩 끝내는 무료 일정 정리 도구">
+  <title>할 일 스택</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <h1>할 일 스택</h1>
+      <button id="openSettings" class="ghost">설정·백업</button>
+    </header>
+
+    <form id="addForm" class="add" autocomplete="off">
+      <div class="addline">
+        <input id="q" enterkeyhint="done" maxlength="300" placeholder="예: 내일 3시 치과 1시간 #개인" aria-label="할 일 입력" aria-describedby="chips">
+        <button type="submit" class="primary">쌓기</button>
+      </div>
+      <div class="addmeta">
+        <div id="chips" class="chips" aria-live="polite"></div>
+        <div class="seg" role="group" aria-label="쌓는 위치">
+          <button type="button" data-addto="top">맨 위에</button>
+          <button type="button" data-addto="bottom">맨 아래에</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="overdue" class="overdue" hidden></div>
+
+    <div class="cols">
+      <nav class="days" aria-label="날짜별 스택">
+        <div class="weeknav">
+          <button id="prevWeek" class="icon" aria-label="이전 주"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <button id="goToday" class="weeklabel"></button>
+          <button id="nextWeek" class="icon" aria-label="다음 주"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+        <div id="days" class="daylist"></div>
+      </nav>
+      <main id="main"></main>
+    </div>
+  </div>
+
+  <dialog id="editDlg" aria-labelledby="editTitle">
+    <form id="editForm" method="dialog" autocomplete="off">
+      <h2 id="editTitle">할 일 수정</h2>
+      <label>할 일<input name="title" required maxlength="300"></label>
+      <div class="two">
+        <label>날짜<input name="date" type="date"></label>
+        <label>시각<input name="time" type="time"></label>
+      </div>
+      <div class="two">
+        <label>걸리는 시간(분)<input name="dur" type="number" inputmode="numeric" min="1" max="1440" placeholder="30"></label>
+        <label>반복<select name="repeat"><option value="">없음</option><option value="daily">매일</option><option value="weekdays">평일</option><option value="weekly">매주</option></select></label>
+      </div>
+      <label>태그<input name="tag" maxlength="20" placeholder="업무"></label>
+      <label>메모<textarea name="note" rows="3" maxlength="5000"></textarea></label>
+      <label class="check"><input name="star" type="checkbox">중요한 일</label>
+      <p class="muted small">날짜를 비우면 ‘언젠가’ 스택으로 가고, 시각과 반복은 지워져요.</p>
+      <div class="dlgbtns">
+        <button type="button" id="delTask" class="danger">삭제</button>
+        <button type="button" class="ghost" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="setDlg" aria-labelledby="setTitle">
+    <h2 id="setTitle">설정·백업</h2>
+    <label>하루 시작 시각<input id="dayStart" type="time"></label>
+    <p class="muted small">예상 시각을 이때부터 계산해요. 오늘은 이미 지났으면 지금부터 계산해요.</p>
+    <p class="muted small">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
+    <div class="dlgbtns">
+      <button id="exportBtn" class="ghost">백업 저장</button>
+      <label class="ghost filebtn">백업 불러오기<input id="importFile" type="file" accept=".json,application/json"></label>
+      <button class="primary" data-close>닫기</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden><span></span><button id="undo">되돌리기</button></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
