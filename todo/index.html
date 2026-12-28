@@ -27,6 +27,7 @@
         <button class="deskbtn icon" data-turn="-1" aria-label="앞으로 넘기기"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
         <button class="deskbtn" id="goToday">이번 주</button>
         <button class="deskbtn icon" data-turn="1" aria-label="다음으로 넘기기"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button class="deskbtn" id="openLinks"><span class="desktop">단어 </span>링크</button>
         <button class="deskbtn" id="openFonts">꾸미기</button>
         <button class="deskbtn" id="openSettings">백업<span class="desktop">·위젯</span></button>
       </nav>
@@ -82,7 +83,7 @@
       <h2 id="editTitle">스티커 수정</h2>
       <label>할 일<input name="title" required maxlength="300"></label>
       <fieldset class="links">
-        <legend>단어에 링크 달기</legend>
+        <legend>이 스티커에만 링크 달기</legend>
         <ul id="linkList"></ul>
         <div class="linkrow">
           <input name="word" maxlength="300" placeholder="단어" aria-label="링크를 달 단어">
@@ -90,7 +91,7 @@
           <button type="button" id="addLink" class="ghost">달기</button>
         </div>
         <p id="linkMsg" class="err" role="alert"></p>
-        <p class="muted">할 일에서 단어를 드래그해 선택하면 단어 칸에 들어가요. 비워 두면 할 일 전체에 달려요.</p>
+        <p class="muted">할 일에서 단어를 드래그해 선택하면 단어 칸에 들어가요. 비워 두면 할 일 전체에 달려요. 모든 스티커에 달려면 위쪽 <b>단어 링크</b> 버튼을 쓰세요.</p>
       </fieldset>
       <div class="swatches grid" id="editColors" role="group" aria-label="스티커 색"></div>
       <div class="two">
@@ -113,6 +114,21 @@
     </form>
   </dialog>
 
+  <dialog id="linkDlg" aria-labelledby="linkTitle">
+    <form id="linkForm" autocomplete="off" class="links bare">
+      <h2 id="linkTitle">단어 링크</h2>
+      <p class="muted">단어를 등록해 두면 그 단어가 들어간 모든 스티커와 루틴에 링크가 자동으로 달려요.</p>
+      <div class="linkrow">
+        <input name="word" maxlength="300" placeholder="단어" aria-label="링크를 달 단어">
+        <input name="url" maxlength="2000" inputmode="url" placeholder="주소 붙여넣기" aria-label="링크 주소">
+        <button type="submit" class="primary" id="saveWord">추가</button>
+      </div>
+      <p id="wordMsg" class="err" role="alert"></p>
+      <ul id="wordList"></ul>
+      <div class="dlgbtns"><button type="button" class="ghost" data-close>닫기</button></div>
+    </form>
+  </dialog>
+
   <dialog id="routineDlg" aria-labelledby="routineTitle">
     <form id="routineForm" method="dialog" autocomplete="off">
       <h2 id="routineTitle">루틴 수정</h2>
@@ -131,8 +147,13 @@
 
   <dialog id="setDlg" aria-labelledby="setTitle">
     <h2 id="setTitle">백업<span class="desktop">·위젯</span></h2>
+    <div id="syncBox" hidden>
+      <h3>PC·휴대폰 연동</h3>
+      <p id="syncText" class="muted" role="status"></p>
+      <div class="dlgbtns"><button id="syncBtn" class="primary"></button></div>
+    </div>
     <h3>백업</h3>
-    <p class="muted">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
+    <p class="muted" id="backupText">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
     <div class="dlgbtns">
       <button id="exportBtn" class="ghost">백업 저장</button>
       <label class="ghost filebtn">백업 불러오기<input id="importFile" type="file" accept=".json,application/json"></label>

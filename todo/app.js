@@ -1,9 +1,10 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
-import { esc, page, REPEAT, rowsFor, todoTop, WAIT_COLS } from './book.js';
+import { esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
+import * as sync from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const FLIP_MS = 750;
@@ -11,7 +12,7 @@ const FLIP_MS = 750;
 let today = toKey(new Date());
 let week = monday(today);                        // 펼친 주의 월요일
 let side = weekday(today) >= 1 && weekday(today) <= 3 ? 'left' : 'right';   // 휴대폰에서 보이는 면
-let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row} 또는 {wait, row}
+let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row, wait: 일정대기 칸인지}
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null;
 let toastTimer = 0;
@@ -192,7 +193,7 @@ function renderChips() {
   }
   const p = readInput();
   if (!$('q').value.trim()) {
-    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${target.wait ? '일정대기 칸에 둬요' : `${esc(dayName(target.date))} 빈 줄에 붙여요`}</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
+    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${`${esc(dayName(target.date))} ${target.wait ? '일정대기 칸에 둬요' : '빈 줄에 붙여요'}`}</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
     return;
   }
   const chip = (kind, text) => (p.found.includes(kind)
@@ -200,7 +201,7 @@ function renderChips() {
     : `<span class="chip">${esc(text)}</span>`);
   const d = p.date && dayText(p.date, today);
   $('chips').innerHTML = [
-    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) : target?.wait ? '일정대기' : 'Todo 스택'),
+    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) + (target?.wait && target.date === p.date ? ' 일정대기' : '') : 'Todo 스택'),
     p.time != null && chip('time', toHM(p.time)),
     p.dur && chip('dur', durText(p.dur)),
     p.repeat && chip('repeat', REPEAT[p.repeat]),
@@ -247,7 +248,8 @@ $('addForm').onsubmit = (e) => {
   skip = new Set();
   target = null;
   change(() => {
-    const t = store.add({ ...p, wait: !!at?.wait, title: p.title || raw, color: store.state.settings.color }, at && (at.wait ? !p.date : at.date === p.date) ? at.row : null);
+    const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
+    const t = store.add({ ...p, wait: !!at?.wait && here, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
     const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : true;
     return seen ? '' : `${dayName(t.date)}에 붙였어요`;
   });
@@ -322,7 +324,7 @@ function routineTail({ r, slot, task }, el) {
 function rollover() {
   change(() => {
     const list = store.overdue(today);
-    list.forEach((t) => { t.time = null; store.stick(t, today); });      // 지난 시각은 뜻이 없어 지움
+    list.forEach((t) => { t.time = null; (t.wait ? store.hold : store.stick)(t, today); });      // 지난 시각은 뜻이 없어 지움
     return `${list.length}장을 오늘로 옮겨 붙였어요`;
   });
   goTo(monday(today), sideOf(today));
@@ -354,9 +356,9 @@ document.addEventListener('click', (e) => {
     $('q').focus({ preventScroll: !single.matches });
     return $('q').setSelectionRange($('q').value.length, $('q').value.length);
   }
-  if (e.target.matches('.slots[data-date], .slots[data-wait]')) {   // 빈 줄을 누르면 그 자리에 쓰기
-    const { slots, row, col } = cellAt(e.target, e.clientX, e.clientY);
-    const at = 'wait' in slots.dataset ? { wait: true, row: waitCell(slots, row, col) } : { date: slots.dataset.date, row };
+  if (e.target.matches('.slots[data-date], .slots[data-hold]')) {   // 빈 줄을 누르면 그 자리에 쓰기
+    const { slots, row } = cellAt(e.target, e.clientX, e.clientY), { date, hold } = slots.dataset;
+    const at = { date: hold || date, row, wait: !!hold };
     if (panel === 'routine') setPanel('todo');   // 고른 자리에는 할 일을 적음
     target = at;
     render(); renderChips(); $('q').focus({ preventScroll: !single.matches });
@@ -412,18 +414,16 @@ function cellAt(slots, x, y) {
   const r = slots.getBoundingClientRect(), cols = +slots.dataset.cols || 1;
   return { slots, cols, row: rowAt(slots, y), col: Math.max(0, Math.min(cols - 1, Math.floor((x - r.left) / (r.width / cols)))) };
 }
-/** 한 면에서의 자리 → 두 면을 이어 센 일정대기 칸 번호 */
-const waitCell = (slots, row, col) => row * WAIT_COLS * 2 + +slots.dataset.wait + col;
 function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
   const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
-  if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && !near.slots.dataset.date)) {
+  if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
-    const isStack = 'stack' in slots.dataset, wait = 'wait' in slots.dataset, star = slots.dataset.stack === 'pri';
+    const isStack = 'stack' in slots.dataset, { date, hold } = slots.dataset, star = slots.dataset.stack === 'pri';
     if (isStack) row = Math.min(row, store.stack(star).filter((t) => t.id !== drag.id).length);
-    drag.drop = { date: slots.dataset.date || null, row: wait ? waitCell(slots, Math.floor(row / cols), row % cols) : row, star, wait };
+    drag.drop = { date: hold || date || null, row, star, wait: !!hold };
     slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
@@ -465,14 +465,18 @@ function endDrag(commit) {
   document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   const ro = routineAt(id);
   if (ro) {                                      // 루틴을 끌어다 놓으면 그 날 할 스티커가 됨
-    if (commit && drop?.date) change(() => { store.fromRoutine(ro.r, drop.date, drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot); return `“${short(ro.r.title)}” ${dayName(drop.date)}에 붙였어요`; });
+    if (commit && drop?.date) change(() => {
+      const t = store.fromRoutine(ro.r, drop.date, drop.wait ? null : drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot);
+      if (drop.wait) store.hold(t, drop.date, drop.row);
+      return `“${short(ro.r.title)}” ${dayName(drop.date)} ${drop.wait ? '일정대기 칸에 두었어요' : '일정에 붙였어요'}`;
+    });
     return;
   }
   const t = store.get(id);
-  if (!commit || !drop || !t || ((drop.date ? drop.date === t.date : drop.wait && t.wait) && drop.row === t.row)) return;
-  const undone = t.doneAt && !drop.date;
+  if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.wait === t.wait && drop.row === t.row)) return;
+  const undone = t.doneAt && (!drop.date || drop.wait);
   change(() => {
-    if (drop.wait) store.hold(t, drop.row);
+    if (drop.wait) store.hold(t, drop.date, drop.row);
     else if (!drop.date) store.toStack(t, drop.row, drop.star);
     else {
       const moved = t.date !== drop.date;
@@ -561,7 +565,7 @@ $('editForm').onsubmit = (e) => {
       title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
       repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, star: f.star.checked,
     });
-    return t.date !== was ? `${dayName(t.date)}에 옮겨 붙였어요` : '';
+    return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
   });
 };
 $('delTask').onclick = () => {
@@ -569,6 +573,45 @@ $('delTask').onclick = () => {
   $('editDlg').close();
   if (t) change(() => { store.remove(t.id); return `“${short(t.title)}” 삭제했어요`; });
 };
+/* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
+let wordWas = null;                              // 고치는 중인 단어
+const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));
+function renderWords() {
+  const all = [...store.state.tasks, ...store.state.routines];
+  $('wordList').innerHTML = store.state.links.map((l, i) => `<li${l.word === wordWas ? ' class="on"' : ''}><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${bare(l.url)} · ${all.filter((t) => t.title.includes(l.word)).length}곳</span>
+    <button type="button" data-word="${i}" class="fix">고치기</button><button type="button" data-unword="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('') || '<li class="muted">아직 등록한 단어가 없어요.</li>';
+  $('saveWord').textContent = wordWas == null ? '추가' : '저장';
+}
+function fillWord(l) {
+  const f = $('linkForm').elements;
+  wordWas = l?.word ?? null;
+  f.word.value = l?.word ?? '';
+  f.url.value = l?.url ?? '';
+  $('wordMsg').textContent = '';
+  renderWords();
+}
+$('openLinks').onclick = () => { fillWord(); $('linkDlg').showModal(); };
+$('linkForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = $('linkForm').elements, word = f.word.value.trim(), url = store.urlOf(f.url.value);
+  const wrong = !word ? [f.word, '링크를 달 단어를 적어 주세요.'] : !url ? [f.url, '주소를 확인해 주세요. 예: naver.com'] : null;
+  $('wordMsg').textContent = wrong ? wrong[1] : '';
+  if (wrong) return wrong[0].focus();
+  change(() => { store.saveLink(word, url, wordWas ?? word); return ''; });
+  fillWord();
+  f.word.focus();
+};
+$('linkForm').oninput = () => { $('wordMsg').textContent = ''; };
+$('wordList').onclick = (e) => {
+  const b = e.target.closest('[data-word], [data-unword]');
+  if (!b) return;
+  if (b.dataset.word) { fillWord(store.state.links[b.dataset.word]); return $('linkForm').elements.url.focus(); }
+  const { word } = store.state.links[b.dataset.unword];
+  change(() => { store.removeLink(word); return ''; });
+  if (word === wordWas) fillWord(); else renderWords();
+  $('linkForm').elements.word.focus();
+};
+
 /* ---------- 루틴 수정 창 ---------- */
 let editWhen = null;
 const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
@@ -674,7 +717,7 @@ $('fontList').onclick = async (e) => {
 };
 
 /* ---------- 백업 ---------- */
-$('openSettings').onclick = () => $('setDlg').showModal();
+$('openSettings').onclick = () => { readySync(); $('setDlg').showModal(); };
 $('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' }));
@@ -690,19 +733,57 @@ $('importFile').onchange = async () => {
   try { data = store.sanitize(JSON.parse(await file.text())); } catch { /* 아래에서 안내 */ }
   $('setDlg').close();
   if (!data) return toast('할 일 스택 백업 파일이 아니에요. 바뀐 것은 없어요.');
-  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length + data.routines.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
+  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length + data.routines.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요${sync.status.kind === 'off' ? '' : ' (연동한 기기도 함께)'}`; });
 };
 
 /* ---------- 시작 ---------- */
-addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내용 반영
-  if (e.key !== store.STORE_KEY && e.key !== null) return;
+function refresh() {                              // 다른 탭이나 기기에서 바꾼 내용 반영
   endDrag(false);
   undoSnap = null;
   $('toast').hidden = true;
-  store.load();
   applyLook();
   render();
+  if ($('linkDlg').open) renderWords();
+}
+addEventListener('storage', (e) => {
+  if (e.key !== store.STORE_KEY && e.key !== null) return;
+  store.load();
+  refresh();
 });
+
+/* ---------- PC·휴대폰 연동 ---------- */
+let syncNote = '';                               // 로그인하다 생긴 일
+function renderSync() {
+  const { kind, text, email } = sync.status, on = kind !== 'off' && kind !== 'login';
+  $('syncBox').hidden = !sync.available;
+  $('syncText').textContent = syncNote || {
+    off: '같은 구글 계정으로 로그인한 기기끼리 할 일이 자동으로 맞춰져요. 이 기기에 있던 할 일은 지워지지 않고 합쳐져요.',
+    login: '로그인이 풀려서 연동이 멈췄어요. 다시 로그인해 주세요. 할 일은 이 기기에 그대로 있어요.',
+    wait: `${email} 계정과 맞추고 있어요…`,
+    ok: `${email} 계정으로 연동 중이에요. 바꾸면 바로 다른 기기에도 나타나요. 색·글꼴·글씨 크기는 기기마다 따로예요.`,
+    offline: `${email} 계정으로 연동 중이에요. 지금은 인터넷이 끊겨서, 다시 연결되면 맞출게요.`,
+    error: text,
+  }[kind];
+  $('syncBtn').textContent = on ? '연동 끄기' : '구글로 로그인';
+  $('syncBtn').className = on ? 'ghost' : 'primary';
+  $('backupText').hidden = on;
+}
+$('syncBtn').onclick = async () => {
+  syncNote = '';
+  if (!['off', 'login'].includes(sync.status.kind)) { await sync.logout(); return toast('연동을 껐어요. 할 일은 이 기기에 그대로 있어요.'); }
+  try { await sync.login(); } catch (e) {
+    syncNote = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': '로그인 창이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.', 'auth/network-request-failed': '인터넷 연결을 확인해 주세요.', 'auth/unauthorized-domain': 'Firebase의 승인된 도메인에 이 사이트 주소가 없어요.' }[e.code] ?? `로그인하지 못했어요. (${e.code || '알 수 없는 오류'})`;
+  }
+  renderSync();
+};
+/** 창을 열 때 미리 준비해 둠 */
+async function readySync() {
+  renderSync();
+  if (!sync.available) return;
+  $('syncBtn').disabled = true;
+  try { await sync.prepare(); syncNote = ''; $('syncBtn').disabled = false; } catch { syncNote = '연동 준비를 하지 못했어요. 인터넷 연결을 확인하고 이 창을 다시 열어 주세요.'; }
+  renderSync();
+}
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
   if (now === today || drag || flipping) return;
@@ -719,4 +800,5 @@ store.load();
 applyLook();
 render();
 renderChips();
+sync.start({ changed: refresh, status: renderSync, busy: () => !!drag || flipping });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
