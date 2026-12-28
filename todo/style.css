@@ -162,6 +162,7 @@ button.chip:hover { background: #fff; }
 .ttl { font-size: calc(21px * var(--ts)); font-weight: 700; }
 .ttl.long { font-size: calc(17.5px * var(--ts)); }
 .ttl.star { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.clip:has(.lnk) { padding-bottom: 3px; }   /* 한 줄일 때 밑줄이 잘리지 않게 */
 .lnk { color: #1a56a8; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; cursor: pointer; }
 .lnk:hover { background: #d7e6fa; }
 .stk small { font-size: calc(14px * var(--ts)); color: #5e5b54; }
@@ -207,6 +208,11 @@ dialog label.check { flex-direction: row; align-items: center; gap: 8px; font-si
 .links li span { flex: 1; min-width: 60px; color: #6a675f; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .links li button { width: 34px; height: 34px; font-size: 19px; border-radius: 6px; flex: none; }
 .links li button:hover { background: #ebe7db; }
+.links.bare { border: 0; padding: 0; }
+.links li.on { background: #e4edf8; border-radius: 6px; }
+.links li.muted { color: #6a675f; }
+.links li .fix { width: auto; font-size: 13.5px; padding: 0 8px; color: #55524b; }
+#wordList { max-height: 46vh; overflow: auto; }
 .linkrow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 6px; margin: 4px 0 6px; }
 .err { margin: 0 0 4px; font-size: 13.5px; color: #b02525; }
 .err:empty { display: none; }
@@ -313,4 +319,9 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .todotop .pri::before { inset: 0 -2px -3px; }
   .todotop .pri h3 { height: 28px; padding: 0 0 5px 6px; }
   .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
+}
+/* 아주 좁은 휴대폰: 버튼 여섯 개가 한 줄에 들어가게 */
+@media (max-width: 360px) {
+  .weeknav { gap: 4px; }
+  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 7px; }
 }

@@ -27,14 +27,14 @@ export function urlOf(text) {
     return /^https?:$/.test(u.protocol) && (u.hostname.includes('.') || u.hostname === 'localhost') ? u.href : null;
   } catch { return null; }
 }
-/** 할 일 속 단어에 단 링크 [{word, url}]. 할 일에 없는 단어의 링크는 버리고, 같은 단어는 마지막 것만 */
-function cleanLinks(links, title) {
+/** 단어에 단 링크 [{word, url}]. title을 주면 거기 없는 단어의 링크는 버림. 같은 단어는 마지막 것만 */
+function cleanLinks(links, title, max = 20) {
   const map = new Map();
   for (const l of Array.isArray(links) ? links : []) {
     const word = typeof l?.word === 'string' ? l.word.trim() : '', url = typeof l?.url === 'string' ? urlOf(l.url) : null;
-    if (word && url && title.includes(word)) { map.delete(word); map.set(word, url); }
+    if (word && word.length <= 300 && url && (title == null || title.includes(word))) { map.delete(word); map.set(word, url); }
   }
-  return [...map].slice(-20).map(([word, url]) => ({ word, url }));
+  return [...map].slice(-max).map(([word, url]) => ({ word, url }));
 }
 
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
@@ -87,7 +87,7 @@ export function sanitize(data) {
   if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
   const ids = new Set();
   const routines = (Array.isArray(data.routines) ? data.routines : []).map(cleanRoutine).filter((r) => r && !ids.has(r.id) && ids.add(r.id));
-  return { tasks, routines, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
+  return { tasks, routines, links: cleanLinks(data.links, null, 200), settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
@@ -135,6 +135,15 @@ export function pickColor(c) {
   s.color = c;
   if (!s.quick.includes(c)) s.quick = [c, ...s.quick].slice(0, 7);
 }
+/** 단어 링크(state.links): 모든 스티커와 루틴에서 그 단어에 달림. 스티커에 따로 단 링크가 먼저 */
+export const linksOf = (t) => new Map([...state.links, ...(t.links || [])].filter((l) => t.title.includes(l.word)).map((l) => [l.word, l.url]));
+/** 단어 링크를 넣거나 고침. was는 고치기 전 단어 */
+export function saveLink(word, url, was = word) {
+  const i = state.links.findIndex((l) => l.word === was), rest = state.links.filter((l) => l.word !== was && l.word !== word);
+  if (i < 0) rest.push({ word, url }); else rest.splice(i, 0, { word, url });
+  state.links = rest;
+}
+export function removeLink(word) { state.links = state.links.filter((l) => l.word !== word); }
 export const get = (id) => state.tasks.find((t) => t.id === id);
 /** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
 export const stack = (star) => state.tasks.filter((t) => !t.date && !t.wait && (star == null || t.star === star));

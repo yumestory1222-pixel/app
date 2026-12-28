@@ -569,6 +569,45 @@ $('delTask').onclick = () => {
   $('editDlg').close();
   if (t) change(() => { store.remove(t.id); return `“${short(t.title)}” 삭제했어요`; });
 };
+/* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
+let wordWas = null;                              // 고치는 중인 단어
+const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));
+function renderWords() {
+  const all = [...store.state.tasks, ...store.state.routines];
+  $('wordList').innerHTML = store.state.links.map((l, i) => `<li${l.word === wordWas ? ' class="on"' : ''}><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${bare(l.url)} · ${all.filter((t) => t.title.includes(l.word)).length}곳</span>
+    <button type="button" data-word="${i}" class="fix">고치기</button><button type="button" data-unword="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('') || '<li class="muted">아직 등록한 단어가 없어요.</li>';
+  $('saveWord').textContent = wordWas == null ? '추가' : '저장';
+}
+function fillWord(l) {
+  const f = $('linkForm').elements;
+  wordWas = l?.word ?? null;
+  f.word.value = l?.word ?? '';
+  f.url.value = l?.url ?? '';
+  $('wordMsg').textContent = '';
+  renderWords();
+}
+$('openLinks').onclick = () => { fillWord(); $('linkDlg').showModal(); };
+$('linkForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = $('linkForm').elements, word = f.word.value.trim(), url = store.urlOf(f.url.value);
+  const wrong = !word ? [f.word, '링크를 달 단어를 적어 주세요.'] : !url ? [f.url, '주소를 확인해 주세요. 예: naver.com'] : null;
+  $('wordMsg').textContent = wrong ? wrong[1] : '';
+  if (wrong) return wrong[0].focus();
+  change(() => { store.saveLink(word, url, wordWas ?? word); return ''; });
+  fillWord();
+  f.word.focus();
+};
+$('linkForm').oninput = () => { $('wordMsg').textContent = ''; };
+$('wordList').onclick = (e) => {
+  const b = e.target.closest('[data-word], [data-unword]');
+  if (!b) return;
+  if (b.dataset.word) { fillWord(store.state.links[b.dataset.word]); return $('linkForm').elements.url.focus(); }
+  const { word } = store.state.links[b.dataset.unword];
+  change(() => { store.removeLink(word); return ''; });
+  if (word === wordWas) fillWord(); else renderWords();
+  $('linkForm').elements.word.focus();
+};
+
 /* ---------- 루틴 수정 창 ---------- */
 let editWhen = null;
 const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
@@ -702,6 +741,7 @@ addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내
   store.load();
   applyLook();
   render();
+  if ($('linkDlg').open) renderWords();
 });
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());

@@ -18,8 +18,8 @@ export function rowsFor(week, withTodo, today) {
 
 /** 할 일 글자. 링크를 단 단어는 누르면 열리게(data-url) 감쌈. 겹치면 긴 단어가 먼저 */
 export function titleHtml(t) {
-  if (!t.links.length) return esc(t.title);
-  const url = new Map(t.links.map((l) => [l.word, l.url]));
+  const url = store.linksOf(t);
+  if (!url.size) return esc(t.title);
   const any = [...url.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   return t.title.split(new RegExp(`(${any})`)).map((s) => (url.has(s) ? `<span class="lnk" data-url="${esc(url.get(s))}" title="${esc(url.get(s))}">${esc(s)}</span>` : esc(s))).join('');
 }
@@ -42,7 +42,7 @@ function routineStk(r, row, col, today, plan, short) {
   const done = !at ? '' : at === today ? hourText(store.minOf(task.doneAt)) : r.freq === 'weekly' ? WEEK[weekday(at)] : `${+at.slice(5, 7)}/${+at.slice(8)}`;
   const bits = [plan ? store.FREQ[r.freq] : short && r.freq === 'daily' ? '' : whenText(r, short), r.time != null && toHM(r.time)].filter(Boolean).join(' ');
   return `<div class="stk ${plan ? 'plan' : 'rtn'}${at ? ' done' : ''}" data-id="r:${r.id}:${slot}" style="--r:${row}; --k:${col}; --c:${hexOf(r.color)}">
-    <button class="txt" data-act="edit" aria-label="${esc(r.title)}, ${whenText(r)} 루틴 수정"><span class="clip"><span class="ttl${r.title.length > 8 ? ' long' : ''}">${esc(r.title)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
+    <button class="txt" data-act="edit" aria-label="${esc(r.title)}, ${whenText(r)} 루틴 수정"><span class="clip"><span class="ttl${r.title.length > 8 ? ' long' : ''}">${titleHtml(r)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(r.title)}, ${at ? '끝냄, 시간 고치기' : '끝냄으로 표시'}">${done}</button></div>`;
 }
 
