@@ -1,9 +1,9 @@
 // 할 일 저장(localStorage)과 조작. 화면과는 무관합니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
+import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
 import { addDays, isKey, toKey, weekday } from './dates.js';
 
 export const STORE_KEY = 'todo-stack-v1';
-export const COLORS = ['lime', 'blue', 'green', 'mauve', 'tan', 'brown', 'lavender'];
 const REPEATS = ['daily', 'weekdays', 'weekly'];
 const PM_ROW = 6;                                             // 오후에 한 일은 14시 줄부터
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -19,7 +19,7 @@ function clean(t) {
     id: typeof t.id === 'string' && /^[\w-]{1,40}$/.test(t.id) ? t.id : newId(),
     title: t.title.trim().slice(0, 300),
     note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
-    color: COLORS.includes(t.color) ? t.color : 'lime',
+    color: colorId(t.color) || DEFAULT_COLOR,
     date,
     row: date ? int(t.row, 0, 200) : null,
     time: date ? int(t.time, 0, 1439) : null,
@@ -38,7 +38,10 @@ export function sanitize(data) {
   const tasks = data.tasks.map(clean).filter((t) => t && !seen.has(t.id) && seen.add(t.id));
   settle(tasks);
   const s = data.settings || {};
-  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color: COLORS.includes(s.color) ? s.color : 'lime' } };
+  const quick = [...new Set([...(Array.isArray(s.quick) ? s.quick : []), ...DEFAULT_QUICK].filter((c) => typeof c === 'string').map(colorId).filter(Boolean))].slice(0, 7);
+  const color = colorId(s.color) || DEFAULT_COLOR;
+  if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
+  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
@@ -72,6 +75,12 @@ export function save() {
 export const snapshot = () => JSON.stringify(state);
 export const restore = (snap) => { state = sanitize(JSON.parse(snap)); };
 
+/** 새 스티커 색. 자주 쓰는 줄에 없던 색이면 맨 앞에 넣고 맨 뒤 색을 뺌 */
+export function pickColor(c) {
+  const s = state.settings;
+  s.color = c;
+  if (!s.quick.includes(c)) s.quick = [c, ...s.quick].slice(0, 7);
+}
 export const get = (id) => state.tasks.find((t) => t.id === id);
 export const stack = () => state.tasks.filter((t) => !t.date);
 export const day = (date) => state.tasks.filter((t) => t.date === date);

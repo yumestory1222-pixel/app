@@ -19,7 +19,7 @@
       <form id="addForm" autocomplete="off">
         <div class="writer" id="writer">
           <input id="q" enterkeyhint="done" maxlength="300" placeholder="할 일 적기 (예: 내일 3시 치과 #개인)" aria-label="할 일 입력" aria-describedby="chips">
-          <span class="tail" aria-hidden="true"></span>
+          <button type="button" class="tail" id="writerTail" aria-label="스티커 색 고르기" title="스티커 색 고르기"></button>
         </div>
         <button type="submit" class="primary">붙이기</button>
       </form>
@@ -46,6 +46,12 @@
     </main>
   </div>
 
+  <dialog id="colorDlg" aria-labelledby="colorTitle">
+    <h2 id="colorTitle">스티커 색 고르기</h2>
+    <div class="swatches grid" id="allColors" role="group" aria-label="스티커 색"></div>
+    <div class="dlgbtns"><button class="ghost" data-close>닫기</button></div>
+  </dialog>
+
   <dialog id="hourDlg" aria-labelledby="hourTitle">
     <h2 id="hourTitle">몇 시에 끝냈어요?</h2>
     <p id="hourName" class="muted"></p>
@@ -57,7 +63,7 @@
     <form id="editForm" method="dialog" autocomplete="off">
       <h2 id="editTitle">스티커 수정</h2>
       <label>할 일<input name="title" required maxlength="300"></label>
-      <div class="swatches" id="editColors" role="group" aria-label="스티커 색"></div>
+      <div class="swatches grid" id="editColors" role="group" aria-label="스티커 색"></div>
       <div class="two">
         <label>날짜<input name="date" type="date"></label>
         <label>예정 시각<input name="time" type="time"></label>

@@ -1,5 +1,6 @@
 // 다이어리 한 면을 HTML로 그림. 왼쪽: 월·화·수 / 오른쪽: 목·금·토/일(위아래 절반씩)·Todo 스택
 import { addDays, dayText, durText, fromKey, hourText, toHM, weekday, weekNo, DAY_EN, MONTH_EN, WEEK } from './dates.js';
+import { hexOf } from './colors.js';
 import * as store from './store.js';
 
 export const REPEAT = { daily: '매일', weekdays: '평일마다', weekly: '매주' };
@@ -17,7 +18,7 @@ export function sticker(t, row) {
   const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean);
   const time = t.doneAt ? hourText(store.minOf(t.doneAt)) : '';
   const label = t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
-  return `<div class="stk c-${t.color}" data-id="${t.id}" style="--r:${row}">
+  return `<div class="stk" data-id="${t.id}" style="--r:${row}; --c:${hexOf(t.color)}">
     <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.star ? ' star' : ''}${t.title.length > 8 ? ' long' : ''}">${esc(t.title)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }

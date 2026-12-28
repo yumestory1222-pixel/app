@@ -1,10 +1,10 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { esc, page, REPEAT, rowsFor } from './book.js';
+import { hexOf, PALETTE } from './colors.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const COLOR_NAMES = { lime: '연두', blue: '하늘', green: '초록', mauve: '자주', tan: '베이지', brown: '갈색', lavender: '연보라' };
 const FLIP_MS = 750;
 
 let today = toKey(new Date());
@@ -14,7 +14,7 @@ let target = null;                               // 빈 줄을 눌러 고른 자
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null;
 let toastTimer = 0;
-let editing = null, editColor = 'lime';
+let editing = null, editColor = '';
 let drag = null, press = null;
 let flipping = false;
 
@@ -32,12 +32,13 @@ function render() {
   const n = store.overdue(today).length;
   $('overdue').hidden = !n;
   $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
-  const { addTo, color } = store.state.settings;
+  const { addTo, color, quick } = store.state.settings;
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
-  $('writer').className = `writer c-${color}`;
-  $('swatches').innerHTML = swatches(color);
+  $('writer').style.setProperty('--c', hexOf(color));
+  $('swatches').innerHTML = `${swatches(quick, color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
-const swatches = (cur) => store.COLORS.map((c) => `<button type="button" class="c-${c}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${COLOR_NAMES[c]}"></button>`).join('');
+const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
+const ALL = [...PALETTE.keys()];
 
 /* ---------- 책장 넘기기 ---------- */
 function goTo(wk, sd) {
@@ -179,10 +180,20 @@ $('addForm').onsubmit = (e) => {
   renderChips();
 };
 $('swatches').onclick = (e) => {
+  if (e.target.closest('[data-palette]')) return openPalette();
   const b = e.target.closest('[data-color]');
-  if (!b) return;
-  store.state.settings.color = b.dataset.color;
-  store.save(); render(); $('q').focus();
+  if (b) useColor(b.dataset.color);
+};
+function useColor(c) { store.pickColor(c); store.save(); render(); $('q').focus(); }
+function openPalette() {
+  $('allColors').innerHTML = swatches(ALL, store.state.settings.color);
+  $('colorDlg').showModal();
+  $('allColors').querySelector('[aria-pressed=true]').focus();
+}
+$('writerTail').onclick = openPalette;
+$('allColors').onclick = (e) => {
+  const b = e.target.closest('[data-color]');
+  if (b) { $('colorDlg').close(); useColor(b.dataset.color); }
 };
 $('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.addTo === 'top' ? 'bottom' : 'top'; store.save(); render(); };
 
@@ -200,7 +211,7 @@ function tail(t) {
   if (!t.doneAt && !(t.date && t.date < today)) return finish(t, today, nowMin());
   editing = t.id;
   $('hourName').textContent = `${t.title} · ${dayText(t.date, today).full}`;
-  $('hourGrid').className = `hourgrid c-${t.color}`;
+  $('hourGrid').style.setProperty('--c', hexOf(t.color));
   const cur = t.doneAt ? Math.floor(store.minOf(t.doneAt) / 60) : -1;
   $('hourGrid').innerHTML = [['오전', 0], ['오후', 12]].map(([name, from]) => `<span>${name}</span>` + Array.from({ length: 12 }, (_, i) =>
     `<button data-hour="${from + i}" aria-pressed="${from + i === cur}" aria-label="${name} ${hourText((from + i) * 60)}">${hourText((from + i) * 60)}</button>`).join('')).join('');
@@ -360,7 +371,7 @@ $('book').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.p
 function openEdit(t) {
   editing = t.id;
   editColor = t.color;
-  $('editColors').innerHTML = swatches(editColor);
+  $('editColors').innerHTML = swatches(ALL, editColor);
   const f = $('editForm').elements;
   f.title.value = t.title;
   f.date.value = t.date || '';
@@ -374,7 +385,7 @@ function openEdit(t) {
 }
 $('editColors').onclick = (e) => {
   const b = e.target.closest('[data-color]');
-  if (b) { editColor = b.dataset.color; $('editColors').innerHTML = swatches(editColor); $('editColors').querySelector(`[data-color=${editColor}]`).focus(); }
+  if (b) { editColor = b.dataset.color; $('editColors').innerHTML = swatches(ALL, editColor); $('editColors').querySelector(`[data-color=${editColor}]`).focus(); }
 };
 $('editForm').onsubmit = () => {
   const t = store.get(editing), f = $('editForm').elements;
