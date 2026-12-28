@@ -10,7 +10,8 @@ let fb = null, auth = null, db = null, loading = null;
 let hooks = { changed() {}, status() {}, busy: () => false };
 let uid = null, stop = null, ready = false, release = null, timer = 0, retry = 0;
 let queue = [];
-const inflight = new Map();                      // 보냈지만 아직 확인 안 된 것: 이름 → json (지움은 null)
+let sending = false;
+const seen = new Map();                          // 이름 → 이미 받았거나 보낸 판 번호(n). 늦게 온 옛 소식을 거름
 
 function meta() {
   try { const m = JSON.parse(localStorage.getItem(META_KEY)); if (m && typeof m === 'object') return { base: {}, cursor: 0, ...m }; } catch { /* 처음부터 다시 맞춤 */ }
@@ -76,7 +77,7 @@ function quit() {
   stop?.(); stop = null;
   ready = false;
   queue = [];
-  inflight.clear();
+  seen.clear();
   clearTimeout(retry);
   release?.(); release = null;
 }
@@ -90,7 +91,7 @@ function listen() {
   const items = fb.collection(db, 'users', uid, 'items');
   const from = fb.Timestamp.fromMillis(Math.max(0, m.cursor - 300000));       // 조금 겹치게 받아 빠뜨리지 않음
   stop = fb.onSnapshot(fb.query(items, fb.where('at', '>', from)), { includeMetadataChanges: true }, (snap) => {
-    for (const c of snap.docChanges({ includeMetadataChanges: true })) if (c.type !== 'removed' && !c.doc.metadata.hasPendingWrites && !c.doc.metadata.fromCache) queue.push(c.doc);
+    for (const c of snap.docChanges({ includeMetadataChanges: true })) if (c.type !== 'removed' && !c.doc.metadata.hasPendingWrites && !c.doc.metadata.fromCache) queue.push([c.doc.id, c.doc.data()]);
     if (!snap.metadata.fromCache) ready = true;
     say(!snap.metadata.fromCache ? 'ok' : navigator.onLine ? 'wait' : 'offline');
     work();
@@ -107,7 +108,7 @@ function fail(e) {
 function later() { clearTimeout(timer); timer = setTimeout(work, 60); }
 /** 받은 것을 합치고, 바뀐 것을 보냄 */
 function work() {
-  if (!uid || !release || !stop) return;
+  if (!uid || !release || !stop || sending) return;    // 보내는 중에 바뀐 것은 다 보낸 뒤 이어서
   if (!has() && Object.keys(meta().base).length) return listen();
   if (queue.length) {
     if (hooks.busy()) { clearTimeout(timer); timer = setTimeout(work, 400); return; }   // 끄는 중에는 화면을 바꾸지 않음
@@ -119,16 +120,16 @@ function pull(docs) {
   const m = meta();
   store.load();
   const items = itemsOf(store.state), before = JSON.stringify(stateOf(items));
-  for (const d of docs) {
-    const key = d.id, { v, del, at } = d.data(), theirs = del ? null : cleanItem(key, v);
-    const mine = inflight.has(key) && inflight.get(key) === (del ? null : v);   // 이 기기가 보낸 것이 확인됨: 그 뒤에 고치거나 지운 것이 이김
-    inflight.delete(key);
+  for (const [key, { v, del, at, n }] of docs) {
+    m.cursor = Math.max(m.cursor, at?.toMillis() ?? 0);
+    if (n <= (seen.get(key) ?? 0)) continue;
+    seen.set(key, n);
+    const theirs = del ? null : cleanItem(key, v);
     if (theirs === undefined) continue;
-    const base = mine ? theirs : m.base[key] ? JSON.parse(m.base[key]) : null;
+    const base = m.base[key] ? JSON.parse(m.base[key]) : null;
     const out = merge(key, base, items.get(key) ?? null, theirs);
     if (out) items.set(key, out); else items.delete(key);
     if (theirs) m.base[key] = JSON.stringify(theirs); else delete m.base[key];
-    m.cursor = Math.max(m.cursor, at?.toMillis() ?? 0);
   }
   const next = stateOf(items);
   if (JSON.stringify(next) !== before) {
@@ -138,21 +139,43 @@ function pull(docs) {
   }
   saveMeta(m);
 }
-function push() {
-  const { base } = meta(), out = [];
+/** 바뀐 것을 보냄. 서버가 마지막으로 맞춘 값 그대로일 때만 쓰고, 그 사이 다른 기기가 바꿨으면 먼저 받아서 합침 */
+async function push() {
+  const { base } = meta(), out = [], me = uid;
   store.load();
   const items = itemsOf(store.state);
-  for (const [key, v] of items) {
-    const json = JSON.stringify(v);
-    if (base[key] !== json && inflight.get(key) !== json) out.push([key, json, false]);
+  for (const [key, v] of items) { const json = JSON.stringify(v); if (base[key] !== json) out.push([key, json]); }
+  for (const key of Object.keys(base)) if (!items.has(key)) out.push([key, null]);
+  if (!out.length) return;
+  sending = true;
+  let wait = 0, error = null;
+  try {
+    for (let i = 0; i < out.length && uid === me && release; i += 200) await send(out.slice(i, i + 200), base, me);
+  } catch (e) {
+    if (['unavailable', 'aborted', 'failed-precondition', 'deadline-exceeded'].includes(e.code)) wait = 5000; else error = e;   // 끊겼거나 겹침: 조금 뒤 다시
   }
-  for (const key of new Set([...Object.keys(base), ...inflight.keys()])) if (!items.has(key) && inflight.get(key) !== null) out.push([key, inflight.get(key) ?? base[key], true]);
-  for (let i = 0; i < out.length; i += 400) {
-    const part = out.slice(i, i + 400), batch = fb.writeBatch(db);
-    for (const [key, v, del] of part) {
-      inflight.set(key, del ? null : v);
-      batch.set(fb.doc(db, 'users', uid, 'items', key), { v, del, at: fb.serverTimestamp() });
-    }
-    batch.commit().catch((e) => { part.forEach(([key]) => inflight.delete(key)); if (release) { stop?.(); fail(e); } });
-  }
+  sending = false;
+  if (uid !== me || !release) return later();
+  if (error) { stop?.(); return fail(error); }
+  clearTimeout(timer);
+  timer = setTimeout(work, wait);
+}
+async function send(part, base, me) {
+  const at = (key) => fb.doc(db, 'users', me, 'items', key);
+  const { done, late } = await fb.runTransaction(db, async (tx) => {
+    const docs = await Promise.all(part.map(([key]) => tx.get(at(key)))), done = [], late = [];
+    part.forEach(([key, json], i) => {
+      const now = docs[i].data(), v = now && !now.del ? cleanItem(key, now.v) : null;
+      if (v !== undefined && (v ? JSON.stringify(v) : null) !== (base[key] ?? null)) return late.push([key, now]);
+      const n = (now?.n ?? 0) + 1;
+      tx.set(at(key), { v: json ?? base[key], del: json === null, n, at: fb.serverTimestamp() });
+      done.push([key, json, n]);
+    });
+    return { done, late };
+  });
+  if (uid !== me) return;
+  const m = meta();
+  for (const [key, json, n] of done) { if (json === null) delete m.base[key]; else m.base[key] = json; seen.set(key, n); }
+  saveMeta(m);
+  for (const [key, now] of late) { seen.delete(key); queue.push([key, now ?? { v: '', del: true, n: 1 }]); }
 }
