@@ -283,7 +283,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
 .steps li { margin-bottom: 5px; }
 .steps a { font-weight: 700; color: var(--acc); }
 @media (hover: none), (max-width: 760px) { .desktop { display: none; } }
-/* 휴대폰: 한 면씩, Todo 스택은 다이어리 위에 세 칸으로 */
+/* 휴대폰: 하루씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
   :root { --row: calc(46px * var(--grow)); --head: 88px; --pt: 11px; --px: 11px; --pb: 11px; --tail: calc(36px * var(--fs)); }
   #app { padding: calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 70px); }
@@ -303,23 +303,20 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book { grid-template-columns: minmax(0, 1fr); border-radius: 13px; }
   .book::before { inset: 3.5px; border-width: 1px; border-radius: 9px; }
   .book::after { left: auto; right: 24px; width: 11px; height: 50px; }
-  .book.show-left .page.right:not(.leaf *), .book.show-right .page.left:not(.leaf *) { display: none; }
+  .page.left { display: none; }
+  .cols, .page.right .holds { grid-template-columns: minmax(0, 1fr); }
   .page, .page.left, .page.right { border-radius: 4px; padding: 0 5px; }
   .page.left .wait::before, .page.right .wait::before { inset: 0 -2px -3px; border: 2px solid var(--acc); border-radius: 6px; }
-  .wait h3, .page.right .wait h3 { display: flex; position: relative; height: 24px; }
-  .hold h4 { height: 20px; justify-content: flex-start; padding: 0 0 0 6px; font-size: 12px; }
-  .page.right .holds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .two-up .hold:nth-child(-n+2) { grid-row: span 2; }
-  .two-up .hold:nth-child(n+3) { grid-column: 3; }
-  .daycol h2 { padding: 0 0 10px 12px; font-size: 12px; gap: 4px; }
-  .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 한 면씩 보이므로 늘 표시 */
-  .daycol h2 b { font-size: 17px; }
+  .page.right .wait h3 { display: flex; }
+  .daycol h2 { padding: 0 0 10px 12px; }
+  .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 하루씩 보이므로 늘 표시 */
   .hours i { left: 6px; font-size: 9px; }
   .stk { right: 3px; }
-  .stk .txt { padding: 0 2px 0 5px; }
-  .ttl { font-size: calc(16.5px * var(--ts)); } .ttl.long { font-size: calc(14.5px * var(--ts)); }
+  .todotop .stk .txt { padding: 0 2px 0 5px; }
+  .todotop .ttl { font-size: calc(16.5px * var(--ts)); } .todotop .ttl.long { font-size: calc(14.5px * var(--ts)); }
+  .page.right { --tail: calc(56px * var(--fs)); }
   .stk small { font-size: calc(12.5px * var(--ts)); }
-  .stk .tail { font-size: calc(16.5px * var(--ts)); }
+  .todotop .stk .tail { font-size: calc(16.5px * var(--ts)); }
   .leaf, .leaf.fwd, .leaf.back { left: var(--px); right: var(--px); width: auto; transform-origin: 0 50%; }
   .todotop { --row: calc(44px * var(--grow)); background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 1px 2px #0003, 0 4px 10px #0000001f; touch-action: pan-y; }
   .todotop h2 { height: 46px; padding: 0 0 6px 3px; gap: 6px; }

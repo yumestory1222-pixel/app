@@ -1,5 +1,5 @@
 // 다이어리 한 면을 HTML로 그림. 왼쪽: 월·화·수 / 오른쪽: 목·금·토/일(위아래 절반씩)·Todo 스택
-import { addDays, dayText, durText, fromKey, hourText, toHM, toKey, weekday, weekNo, MONTH_EN, WEEK } from './dates.js';
+import { addDays, dayText, durText, fromKey, hourText, monday, toHM, toKey, weekday, weekNo, MONTH_EN, WEEK } from './dates.js';
 import { hexOf } from './colors.js';
 import * as store from './store.js';
 
@@ -54,7 +54,7 @@ function dayCol(date, rows, today, target, cls = '') {
     <h2><b>${d.getDate()}</b> ${WEEK[weekday(date)]}요일</h2>
     <div class="slots" data-date="${date}" style="--n:${rows}">${mark}${body}</div></section>`;
 }
-const hours = () => Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => `<i style="--r:${i}">${FIRST_HOUR + i}</i>`).join('');
+const hours = (rows) => Array.from({ length: Math.min(rows, LAST_HOUR - FIRST_HOUR + 1) }, (_, i) => `<i style="--r:${i}">${FIRST_HOUR + i}</i>`).join('');
 
 /** Todo·루틴 스택을 오가는 제목. 숫자는 오늘 남은 루틴 수 */
 function tabs(week, on, today) {
@@ -90,31 +90,35 @@ export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack
 /** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
 const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');
 
-/** 다이어리 아래 일정대기 칸. 그 면의 날짜마다 한 칸이고, 끝에 빈 줄 하나는 늘 남김. 휴대폰(stack)에서는 위쪽 일정처럼 토·일을 위아래로 둠 */
-function waitBox(side, week, today, target, stack) {
-  const days = (side === 'left' ? [0, 1, 2] : [3, 4, 5, 6]).map((i) => addDays(week, i));
-  const rowsOf = (d) => (store.waiting(d).at(-1)?.row ?? -1) + 2, need = days.map(rowsOf);
-  const two = stack && side === 'right', all = Math.max(2, ...(two ? [need[0], need[1], need[2] + need[3]] : stack ? need : [0, 1, 2, 3, 4, 5, 6].map((i) => rowsOf(addDays(week, i)))));   // 펼친 두 면은 높이를 맞춤
-  return `<section class="wait${two ? ' two-up' : ''}" aria-label="일정대기"><h3>일정대기</h3><div class="holds">${days.map((date, i) => {
+/** 다이어리 아래 일정대기 칸. 그 면의 날짜마다 한 칸이고, 끝에 빈 줄 하나는 늘 남김. n은 줄 수 */
+const waitRows = (days) => Math.max(2, ...days.map((d) => (store.waiting(d).at(-1)?.row ?? -1) + 2));
+function waitBox(days, n, today, target) {
+  return `<section class="wait" aria-label="일정대기"><h3>일정대기</h3><div class="holds">${days.map((date) => {
     const list = store.waiting(date), on = target?.wait && target.date === date;
-    const n = !two || i < 2 ? all : i === 2 ? need[2] : all - need[2];
     return `<div class="hold${date === today ? ' today' : ''}" role="group" aria-label="${dayText(date, today).full} 일정대기, ${list.length}개"><h4><b>${fromKey(date).getDate()}</b> ${WEEK[weekday(date)]}</h4>
       <div class="slots" data-hold="${date}" style="--n:${n}">${on ? `<div class="target" style="--r:${target.row}"></div>` : ''}${list.map((t) => sticker(t, t.row)).join('')}</div></div>`;
   }).join('')}</div></section>`;
 }
 
 export function page(side, week, rows, today, target, withTodo) {
-  const col = (i, n = rows, cls = '') => dayCol(addDays(week, i), n, today, target, cls);
+  const at = (i) => addDays(week, i), col = (i, n = rows, cls = '') => dayCol(at(i), n, today, target, cls);
   let cols;
   if (side === 'left') cols = [0, 1, 2].map((i) => col(i)).join('');
   else {
     const each = (rows - 1) / 2;
-    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(week, rows, 1, withTodo, today) : ''}`;
+    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${todo(week, rows, 1, withTodo, today)}`;
   }
   const thu = fromKey(addDays(week, 3));          // 달·해가 바뀌는 주는 목요일 기준 (주차와 같은 기준)
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
     : `<span>${MONTH_EN[thu.getMonth()]} ${thu.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
   const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
-  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div>${waitBox(side, week, today, target, !withTodo)}<footer>${foot}</footer>`;
+  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours(rows)}</div><div class="cols">${cols}</div>${waitBox((side === 'left' ? [0, 1, 2] : [3, 4, 5, 6]).map(at), waitRows([0, 1, 2, 3, 4, 5, 6].map(at)), today, target)}<footer>${foot}</footer>`;
+}
+
+/** 휴대폰: 하루만 한 면에. 주말은 PC에서 반 칸이라 줄을 적게 두고, 끝에 빈 줄 하나는 남김 */
+export function dayPage(date, today, target) {
+  const d = fromKey(date), span = spanAll(date, today) + 1, n = weekday(date) % 6 ? Math.max(MIN_ROWS, span) : Math.max((MIN_ROWS - 1) / 2, span);
+  return `<div class="month">${d.getMonth() + 1}월</div><div class="hours" aria-hidden="true">${hours(n)}</div><div class="cols">${dayCol(date, n, today, target)}</div>${waitBox([date], waitRows([date]), today, target)}
+    <footer><span>week ${weekNo(monday(date))} · ${MONTH_EN[d.getMonth()]} ${d.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음 날로 넘기기"></button></footer>`;
 }
