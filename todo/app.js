@@ -416,7 +416,20 @@ $('delTask').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-/* ---------- 글꼴·크기 ---------- */
+/* ---------- 꾸미기: 종이색·글씨 크기·글꼴 ---------- */
+function applyPaper() {
+  const cur = store.state.settings.paper;
+  document.documentElement.dataset.paper = cur;
+  $('paperList').innerHTML = Object.entries(store.PAPERS).map(([id, name]) => `<button data-paper="${id}" aria-pressed="${id === cur}"><i></i>${name}</button>`).join('');
+}
+$('paperList').onclick = (e) => {
+  const id = e.target.closest('[data-paper]')?.dataset.paper;
+  if (!id) return;
+  store.state.settings.paper = id;
+  store.save();
+  applyPaper();
+  $('paperList').querySelector('[aria-pressed=true]').focus();
+};
 function applySize() {
   const { size } = store.state.settings, { min, max } = store.SIZE;
   document.documentElement.style.setProperty('--fs', size / 100);
@@ -424,7 +437,7 @@ function applySize() {
   document.querySelector('[data-size="-1"]').disabled = size <= min;
   document.querySelector('[data-size="1"]').disabled = size >= max;
 }
-function applyLook() { applySize(); applyFont(store.state.settings.font); }
+function applyLook() { applyPaper(); applySize(); applyFont(store.state.settings.font); }
 document.querySelector('.sizer').onclick = (e) => {
   const d = e.target.closest('[data-size]')?.dataset.size, s = store.state.settings, { min, max, step } = store.SIZE;
   if (d == null) return;

@@ -3,7 +3,9 @@
   --grow: max(1, var(--fs));   /* 글씨가 커지면 줄도 높아짐. 작아질 때는 누르기 쉽게 그대로 */
   --desk: #4a3427;
   --paper: #f7f5ee;
-  --rule: #d9d6cc;
+  --rule: #d9d6cc;         /* 가로줄 */
+  --line: #b9b5a8;         /* Todo 구분선 */
+  --fold: #e3dfd2;         /* 접힌 모서리 */
   --ink: #23221f;
   --print: #6d6a62;
   --red: #c22f2f;
@@ -14,6 +16,16 @@
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;
   color-scheme: light;
 }
+/* 종이색: 화면 전체(html)와 고르기 버튼에 같이 쓰임 */
+[data-paper=white] { --paper: #ffffff; --rule: #dcdcdc; --line: #bdbdbd; --fold: #e8e8e8; --print: #666666; }
+[data-paper=cream] { --paper: #f8ecd0; --rule: #dfcfa9; --line: #c2ae80; --fold: #e6d6b0; --print: #665a40; }
+[data-paper=natural] { --paper: #f7f5ee; --rule: #d9d6cc; --line: #b9b5a8; --fold: #e3dfd2; --print: #6d6a62; }
+[data-paper=pink] { --paper: #fbe3e7; --rule: #e6c3ca; --line: #cd9fa9; --fold: #efcdd3; --print: #6f5359; --red: #b01f2e; }
+[data-paper=yellow] { --paper: #fdf6c9; --rule: #e4d99a; --line: #c6b96f; --fold: #efe5a8; --print: #655e38; --red: #b32a22; }
+[data-paper=green] { --paper: #e3f2dc; --rule: #c2d9b8; --line: #9dba91; --fold: #cde2c4; --print: #4f6148; --red: #b02525; }
+[data-paper=blue] { --paper: #dfeefa; --rule: #bdd3e4; --line: #96b3c9; --fold: #c9deee; --print: #4b5d6c; --red: #b02525; }
+[data-paper=purple] { --paper: #ece4f5; --rule: #cfc2de; --line: #ad9dc1; --fold: #dacdea; --print: #5d5269; --red: #b02525; }
+[data-paper=kraft] { --paper: #cfae85; --rule: #b18f65; --line: #8d6d47; --fold: #bc9a70; --print: #493622; --red: #8c1212; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--desk); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
@@ -77,14 +89,14 @@ button.chip:hover { background: #ffffff33; }
 .slots[data-stack] { cursor: default; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
-.hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--serif); color: #6d6a62; }
+.hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--serif); color: var(--print); }
 .page footer { height: 50px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--serif); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
 .left .corner { left: 0; } .right .corner { right: 0; }
 .corner::before { content: ''; position: absolute; bottom: 0; width: 26px; height: 26px; transition: width .15s, height .15s; }
-.right .corner::before { right: 0; background: linear-gradient(135deg, #e3dfd2 0 48%, #17161a 50%); box-shadow: -2px -2px 4px #0002; }
-.left .corner::before { left: 0; background: linear-gradient(225deg, #e3dfd2 0 48%, #17161a 50%); box-shadow: 2px -2px 4px #0002; }
+.right .corner::before { right: 0; background: linear-gradient(135deg, var(--fold) 0 48%, #17161a 50%); box-shadow: -2px -2px 4px #0002; }
+.left .corner::before { left: 0; background: linear-gradient(225deg, var(--fold) 0 48%, #17161a 50%); box-shadow: 2px -2px 4px #0002; }
 .corner:hover::before { width: 40px; height: 40px; }
 .todo h2 { color: var(--ink); }
 .todo h2 b { font-size: 15px; line-height: 1; }
@@ -117,7 +129,7 @@ body.drag { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 .leaf .shade { position: absolute; inset: 0; background: #000; opacity: 0; z-index: 9; }
 
 /* 창 */
-dialog { background: var(--paper); color: var(--ink); border: 0; border-radius: 12px; padding: 20px; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px #0009; }
+dialog { background: #f7f5ee; color: var(--ink); border: 0; border-radius: 12px; padding: 20px; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px #0009; }
 dialog::backdrop { background: #1a100a99; }
 dialog h2 { margin: 0 0 12px; font-size: 18px; }
 dialog form { display: flex; flex-direction: column; gap: 12px; }
@@ -143,10 +155,17 @@ form .dlgbtns { margin-top: 4px; }
 .hourgrid button:hover, .hourgrid button[aria-pressed=true] { background: var(--c); }
 
 dialog.wide { width: min(680px, calc(100vw - 24px)); }
-.sample { --c: #9dd87e; display: flex; height: calc(46px * var(--grow)); max-width: 320px; background: #fffffc; box-shadow: 0 1px 3px #0004; font-family: var(--hand); font-size: calc(21px * var(--fs)); font-weight: 700; margin-bottom: 8px; }
+.sample { --c: #9dd87e; display: flex; height: calc(46px * var(--grow)); max-width: 320px; background: #fffffc; box-shadow: 0 1px 3px #0004; font-family: var(--hand); font-size: calc(21px * var(--fs)); font-weight: 700; }
 .sample span, .sample b { display: flex; align-items: center; white-space: nowrap; }
 .sample span { flex: 1; padding-left: 10px; overflow: hidden; }
 .sample b { width: calc(52px * var(--fs)); justify-content: center; background: var(--c); font-size: calc(20px * var(--fs)); }
+.desk { background: var(--paper); border-radius: 8px; padding: 14px; box-shadow: inset 0 0 0 1px #0000001f; position: sticky; top: -20px; z-index: 2; }
+dialog h3 { margin: 18px 0 8px; font-size: 15px; }
+.paperlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.paperlist button { font-size: 13px; padding: 5px 5px 7px; border: 1px solid #cfcbbf; border-radius: 8px; background: #fff; }
+.paperlist button:hover { border-color: #7d796d; }
+.paperlist button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.paperlist i { display: block; height: 34px; border-radius: 4px; margin-bottom: 5px; box-shadow: inset 0 0 0 1px #0000001f; background: repeating-linear-gradient(var(--paper) 0 10px, var(--rule) 10px 11px); }
 .sizer { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14.5px; }
 .sizer output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 .sizer button { min-width: 44px; min-height: 40px; }
@@ -165,7 +184,7 @@ dialog.wide { width: min(680px, calc(100vw - 24px)); }
 @media (min-width: 761px) {
   .right .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .right { --tail: calc(42px * var(--fs)); }
-  .todo { border-left: 1px solid #b9b5a8; padding-left: 5px; }
+  .todo { border-left: 1px solid var(--line); padding-left: 5px; }
   .right .ttl { font-size: calc(18.5px * var(--fs)); } .right .ttl.long { font-size: calc(16.5px * var(--fs)); }
   .right .stk .tail { font-size: calc(18px * var(--fs)); }
 }
@@ -179,6 +198,7 @@ dialog.wide { width: min(680px, calc(100vw - 24px)); }
   .writer input { font-size: 19px; }
   .primary { padding: 11px 14px; }
   .weeknav { order: 3; }
+  .weeknav .deskbtn:not(.icon) { padding: 0 10px; }
   .weeknav #goToday { flex: 1; }
   .under { gap: 6px 10px; }
   .swatches { gap: 0; }
