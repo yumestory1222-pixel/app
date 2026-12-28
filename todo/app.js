@@ -1,123 +1,95 @@
-import { addDays, dayText, durText, fromHM, fromKey, toHM, toKey, weekday, WEEK } from './dates.js';
+import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
+import { esc, page, REPEAT, rowsFor } from './book.js';
 import { parse } from './parse.js';
-import { arrange, durOf, schedule } from './plan.js';
 import * as store from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const REPEAT = { daily: '매일', weekdays: '평일마다', weekly: '매주' };
-const GRIP = '<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>';
-const SOMEDAY = 'someday';                       // 날짜 없는 스택 (저장할 때는 date: null)
+const COLOR_NAMES = { lime: '연두', blue: '하늘', green: '초록', mauve: '자주', tan: '베이지', brown: '갈색', lavender: '연보라' };
+const FLIP_MS = 750;
 
 let today = toKey(new Date());
-let selected = today;
-let weekStart = today;                           // 날짜 줄의 첫 날
+let week = monday(today);                        // 펼친 주의 월요일
+let side = weekday(today) >= 1 && weekday(today) <= 3 ? 'left' : 'right';   // 휴대폰에서 보이는 면
+let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row}
 let skip = new Set();                            // 입력 해석에서 끈 종류
-let doneOpen = false;
-let lastTop = null;
 let undoSnap = null;
 let toastTimer = 0;
-let editing = null;
-let drag = null;
+let editing = null, editColor = 'lime';
+let drag = null, press = null;
+let flipping = false;
 
-const dateOf = (sel) => (sel === SOMEDAY ? null : sel);
+const single = matchMedia('(max-width: 760px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const startOf = (date) => (date === today ? Math.max(nowMin(), store.state.settings.dayStart) : store.state.settings.dayStart);
-const clock = (min) => (min >= 1440 ? `다음 날 ${toHM(min)}` : toHM(min));
-const dayName = (date) => { if (!date) return '언젠가'; const d = dayText(date, today); return d.near || d.full; };
+const dayName = (date) => { if (!date) return 'Todo 스택'; const d = dayText(date, today); return d.near || d.full; };
 
 /* ---------- 화면 ---------- */
+function paint(which, wk = week, rows = rowsFor(wk)) { $(which).innerHTML = page(which, wk, rows, today, target); }
 function render() {
-  renderDays();
-  renderOverdue();
-  renderMain();
-  document.querySelectorAll('[data-addto]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.addto === store.state.settings.addTo));
-}
-
-function renderDays() {
-  const keys = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const a = fromKey(keys[0]), b = fromKey(keys[6]);
-  $('goToday').textContent = weekStart === today ? `${a.getMonth() + 1}/${a.getDate()} – ${b.getMonth() + 1}/${b.getDate()}` : '오늘로 돌아가기';
-  $('days').innerHTML = [...keys, SOMEDAY].map((k) => {
-    const list = store.stack(dateOf(k));
-    const name = k === SOMEDAY ? '언젠가' : k === today ? '오늘' : `${WEEK[weekday(k)]}`;
-    const sub = k === SOMEDAY ? '' : `${fromKey(k).getMonth() + 1}/${fromKey(k).getDate()}`;
-    const label = k === SOMEDAY ? '언젠가' : dayText(k, today).full;
-    return `<button class="day${k === today ? ' today' : ''}${k === SOMEDAY ? ' someday' : ''}" data-day="${k}" aria-current="${k === selected}" aria-label="${label}, 할 일 ${list.length}개">
-      <span><b>${name}</b><small>${sub}</small></span>
-      <span class="pile">${list.slice(0, 5).map((t) => `<i class="${t.star ? 'star' : ''}"></i>`).join('')}</span>
-      <span class="n${list.length ? ' has' : ''}">${list.length}</span></button>`;
-  }).join('');
-}
-
-function renderOverdue() {
+  paint('left'); paint('right');
+  $('book').classList.toggle('show-left', side === 'left');
+  $('book').classList.toggle('show-right', side === 'right');
   const n = store.overdue(today).length;
   $('overdue').hidden = !n;
-  $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 일이 ${n}개 있어요.</span><button class="ghost" data-act="rollover">모두 오늘로 옮기기</button>` : '';
+  $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
+  const { addTo, color } = store.state.settings;
+  $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
+  $('writer').className = `writer c-${color}`;
+  $('swatches').innerHTML = swatches(color);
 }
+const swatches = (cur) => store.COLORS.map((c) => `<button type="button" class="c-${c}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${COLOR_NAMES[c]}"></button>`).join('');
 
-function metaHtml(t, plan) {
-  const bits = [];
-  if (plan && plan.late) bits.push(`<span class="late">${toHM(t.time)} 예정, ${durText(plan.late)} 늦어짐</span>`);
-  if (t.star) bits.push('<span class="star">중요</span>');
-  if (t.dur) bits.push(`<span>${durText(t.dur)}</span>`);
-  if (t.repeat) bits.push(`<span>${REPEAT[t.repeat]}${t.repeat === 'weekly' ? ` ${WEEK[t.dow]}요일` : ''}</span>`);
-  if (t.tag) bits.push(`<span>#${esc(t.tag)}</span>`);
-  return bits.length ? `<div class="meta">${bits.join('')}</div>` : '';
-}
-const gripHtml = (t) => `<button class="icon grip" data-grip aria-label="${esc(t.title)} 순서 바꾸기. 위아래 화살표 키로 옮길 수 있어요">${GRIP}</button>`;
+/* ---------- 책장 넘기기 ---------- */
+function goTo(wk, sd) {
+  if (flipping || (wk === week && (sd === side || !single.matches))) return;
+  const dir = wk > week || (wk === week && sd === 'right') ? 1 : -1;
+  const old = { week, side };
+  const rows = Math.max(rowsFor(week), rowsFor(wk));
+  const face = (w, s, cls = '') => `<div class="page ${s} ${cls}">${page(s, w, rows, today, null)}</div>`;
+  week = wk; side = sd;
+  if (target && (target.date < week || target.date > addDays(week, 6))) { target = null; renderChips(); }
+  if (calm.matches) return render();
 
-function renderMain() {
-  const date = dateOf(selected);
-  const list = store.stack(date);
-  const past = date && date < today;
-  const timed = date && !past;                   // 예상 시각은 오늘·앞으로의 날에만
-  const plan = timed ? schedule(list, startOf(date)) : [];
-  const total = list.reduce((s, t) => s + durOf(t), 0);
-  const done = store.state.tasks.filter((t) => t.doneAt && t.date === date).sort((a, b) => b.doneAt - a.doneAt);
-
-  const names = date ? dayText(date, today) : { near: '언젠가', full: '날짜를 정하지 않은 일' };
-  const title = names.near ? `${names.near}<span>${names.full}</span>` : names.full;
-  const sum = list.length ? `${list.length}개, ${durText(total)}${timed ? ` · ${clock(plan.at(-1).end)}에 끝나요` : ''}` : '';
-  let html = `<div class="head"><div><h2>${title}</h2>${sum ? `<p>${sum}</p>` : ''}</div>
-    ${timed && list.length > 1 ? '<button class="ghost" data-act="arrange">자동 정리</button>' : ''}</div>`;
-
-  if (!list.length) {
-    html += `<div class="empty"><p>${done.length ? '이 스택을 다 비웠어요.' : '아직 쌓인 일이 없어요.'}</p>
-      <p class="muted small">위 칸에 적으면 여기에 쌓여요. “금요일 오후 2시 회의 1시간”처럼 날짜와 시각을 같이 적어도 돼요.</p></div>`;
+  const leaf = document.createElement('div');
+  leaf.className = `leaf ${dir > 0 || single.matches ? 'fwd' : 'back'}`;
+  leaf.inert = true;
+  let frames;
+  if (single.matches) {
+    // 한 면만 보일 때: 앞으로는 지금 면이 넘어가고, 뒤로는 이전 면이 다시 덮임
+    leaf.innerHTML = dir > 0 ? face(old.week, old.side) : face(wk, sd);
+    frames = dir > 0 ? [0, -100] : [-100, 0];
+    if (dir > 0) render();
   } else {
-    html += '<ul class="stack">' + list.map((t, i) => (i ? itemHtml(t, plan[i]) : firstHtml(t, plan[0], list.length, date))).join('') + '</ul>';
+    leaf.innerHTML = dir > 0 ? face(old.week, 'right') + face(wk, 'left', 'rev') : face(old.week, 'left') + face(wk, 'right', 'rev');
+    frames = dir > 0 ? [0, -180] : [0, 180];
+    paint(dir > 0 ? 'right' : 'left', wk, rows);
+    paint(dir > 0 ? 'left' : 'right', old.week, rows);
   }
-  if (done.length) {
-    html += `<details class="donebox"${doneOpen ? ' open' : ''}><summary>끝낸 일 ${done.length}개</summary><ul class="stack">${done.map((t) =>
-      `<li data-id="${t.id}"><button class="tick on" data-act="reopen" aria-label="${esc(t.title)} 다시 쌓기"></button><span>${esc(t.title)}</span></li>`).join('')}</ul></details>`;
-  }
-  $('main').innerHTML = html;
-  lastTop = list[0]?.id ?? null;
+  leaf.querySelectorAll('.page').forEach((p) => p.insertAdjacentHTML('beforeend', '<div class="shade"></div>'));
+  flipping = true;
+  $('book').append(leaf);
+  const opt = { duration: single.matches ? 480 : FLIP_MS, easing: 'cubic-bezier(.45, .05, .3, 1)', fill: 'forwards' };
+  leaf.querySelectorAll('.shade').forEach((s) => s.animate({ opacity: [0, .22, 0] }, opt));
+  const anim = leaf.animate({ transform: frames.map((d) => `rotateY(${d}deg)`) }, opt);
+  const end = () => { if (!flipping) return; flipping = false; leaf.remove(); render(); if (drag?.on) dragMove(); };
+  anim.onfinish = end;
+  setTimeout(end, opt.duration + 300);           // 화면이 가려져 애니메이션이 멈춰도 끝나도록
 }
-
-function firstHtml(t, plan, count, date) {
-  const label = date === today ? '지금 할 일' : '맨 위';
-  const when = plan ? ` · ${clock(plan.start)} – ${clock(plan.end)}` : '';
-  const later = !date ? '<button data-act="totoday">오늘로</button>'
-    : date < today ? '<button data-act="totoday">오늘로</button>'
-      : `<button data-act="tomorrow">${date === today ? '내일로' : '다음 날로'}</button>`;
-  return `<li class="task first${lastTop !== t.id ? ' in' : ''}" data-id="${t.id}">
-    <div class="face"><div class="row"><div class="body">
-      <div class="now">${label}${when}</div>
-      <div class="title">${esc(t.title)}</div>${metaHtml(t, plan)}
-      ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}</div>${gripHtml(t)}</div>
-      <div class="acts"><button class="done" data-act="done">완료</button>
-        ${count > 1 ? '<button data-act="bottom">맨 아래로</button>' : ''}${later}<button data-act="edit">수정</button></div>
-    </div>${count > 1 ? '<div class="under"></div>' : ''}${count > 2 ? '<div class="under"></div>' : ''}</li>`;
+function turn(dir) {
+  if (!single.matches) return goTo(addDays(week, dir * 7), side);
+  if (dir > 0) goTo(side === 'left' ? week : addDays(week, 7), side === 'left' ? 'right' : 'left');
+  else goTo(side === 'right' ? week : addDays(week, -7), side === 'right' ? 'left' : 'right');
 }
-function itemHtml(t, plan) {
-  return `<li class="task item${plan ? '' : ' notime'}" data-id="${t.id}">
-    ${plan ? `<span class="at${t.time != null ? ' fixed' : ''}">${toHM(plan.start)}</span>` : ''}
-    <button class="tick" data-act="done" aria-label="${esc(t.title)} 완료"></button>
-    <button class="open" data-act="edit"><div class="title">${esc(t.title)}</div>${metaHtml(t, plan)}</button>
-    ${gripHtml(t)}</li>`;
-}
+const sideOf = (date) => ([1, 2, 3].includes(weekday(date)) ? 'left' : 'right');
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) turn(+b.dataset.turn); });
+$('goToday').onclick = () => goTo(monday(today), sideOf(today));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { endDrag(false); if (target) { target = null; render(); renderChips(); } }
+  if (e.target.closest('input, textarea, select, dialog') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowLeft') turn(-1);
+  if (e.key === 'ArrowRight') turn(1);
+});
+single.addEventListener('change', render);
 
 /* ---------- 바꾸기 + 되돌리기 ---------- */
 function toast(msg, undo = false) {
@@ -127,13 +99,27 @@ function toast(msg, undo = false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
 }
+/** 스티커가 옮겨 붙는 모습 */
+const rects = () => new Map([...$('book').querySelectorAll(':scope > .page .stk')].map((n) => [n.dataset.id, n.getBoundingClientRect()]));
+function slide(from) {
+  if (calm.matches) return;
+  for (const [id, r] of rects()) {
+    const o = from.get(id);
+    if (!o || !o.width || !r.width || (Math.abs(o.x - r.x) < 1 && Math.abs(o.y - r.y) < 1)) continue;
+    const el = $('book').querySelector(`:scope > .page [data-id="${id}"]`);
+    el.animate([{ transform: `translate(${o.x - r.x}px, ${o.y - r.y}px)`, zIndex: 9 }, { transform: 'none', zIndex: 9 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+  }
+}
 /** 바꾸기 전 상태를 남기고 실행. fn이 돌려준 글이 알림이 됨 */
-function change(fn) {
+function change(fn, dropped) {
   const before = store.snapshot();
+  const from = rects();
+  if (dropped) from.set(dropped.id, dropped.at);  // 놓은 자리에서부터 움직이도록
   const msg = fn();
   const ok = store.save();
   render();
-  if (!ok) toast('저장 공간이 없어 저장하지 못했어요. 설정·백업에서 백업해 두세요.');
+  slide(from);
+  if (!ok) toast('저장 공간이 없어 저장하지 못했어요. 백업 버튼으로 백업해 두세요.');
   else if (msg) { undoSnap = before; toast(msg, true); }
   else { undoSnap = null; $('toast').hidden = true; }
 }
@@ -146,20 +132,22 @@ const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
 /* ---------- 입력 ---------- */
 function readInput() {
   const p = parse($('q').value, today, skip);
-  if (!p.found.includes('date') && p.date === undefined) p.date = p.time != null || p.repeat ? dateOf(selected) || today : dateOf(selected);
-  if (p.date === null && (p.time != null || p.repeat)) p.date = today;
-  if (p.date && p.date < today && !p.found.includes('date')) p.date = today;   // 지난 날을 보고 있어도 새 일은 오늘로
+  if (!p.date && !p.found.includes('date')) p.date = target?.date ?? (p.time != null || p.repeat ? today : null);
+  if (!p.date && (p.time != null || p.repeat)) p.date = today;
   return p;
 }
 function renderChips() {
-  if (!$('q').value.trim()) { $('chips').textContent = `${dayName(readInput().date)} 스택에 쌓여요`; return; }
   const p = readInput();
+  if (!$('q').value.trim()) {
+    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${esc(dayName(target.date))} 빈 줄에 붙여요</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
+    return;
+  }
   const chip = (kind, text) => (p.found.includes(kind)
     ? `<button type="button" class="chip" data-skip="${kind}" aria-label="${esc(text)}, 해석하지 않고 글자로 두기">${esc(text)}</button>`
     : `<span class="chip">${esc(text)}</span>`);
   const d = p.date && dayText(p.date, today);
   $('chips').innerHTML = [
-    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) : '언젠가'),
+    chip('date', d ? (d.near ? `${d.near} (${WEEK[weekday(p.date)]})` : d.full) : 'Todo 스택'),
     p.time != null && chip('time', toHM(p.time)),
     p.dur && chip('dur', durText(p.dur)),
     p.repeat && chip('repeat', REPEAT[p.repeat]),
@@ -169,150 +157,195 @@ function renderChips() {
 }
 $('q').oninput = () => { if (!$('q').value.trim()) skip = new Set(); renderChips(); };
 $('chips').onclick = (e) => {
-  const b = e.target.closest('[data-skip]');
-  if (b) { skip.add(b.dataset.skip); renderChips(); $('q').focus(); }
+  const b = e.target.closest('[data-skip], [data-untarget]');
+  if (!b) return;
+  if (b.dataset.skip) skip.add(b.dataset.skip); else { target = null; render(); }
+  renderChips();
+  $('q').focus();
 };
 $('addForm').onsubmit = (e) => {
   e.preventDefault();
   const raw = $('q').value.trim();
   if (!raw) return $('q').focus();
-  const p = readInput();
+  const p = readInput(), at = target;
   $('q').value = '';
   skip = new Set();
+  target = null;
   change(() => {
-    const t = store.add({ ...p, title: p.title || raw }, startOf(p.date));
-    return t.date === dateOf(selected) ? '' : `${dayName(t.date)} 스택에 쌓았어요`;
+    const t = store.add({ ...p, title: p.title || raw, color: store.state.settings.color }, at && at.date === p.date ? at.row : null);
+    const seen = t.date ? monday(t.date) === week && (!single.matches || sideOf(t.date) === side) : !single.matches || side === 'right';
+    return seen ? '' : `${dayName(t.date)}에 붙였어요`;
   });
   renderChips();
 };
-document.querySelectorAll('[data-addto]').forEach((b) => {
-  b.onclick = () => { store.state.settings.addTo = b.dataset.addto; store.save(); render(); };
-});
-
-/* ---------- 할 일 동작 ---------- */
-function moveTo(t, date) {
-  store.drop(t, date, 'top', startOf(date));
-  return `“${short(t.title)}” ${dayName(date)} 스택으로 옮겼어요`;
-}
-const ACTIONS = {
-  done: (t) => change(() => {
-    const next = store.complete(t, today, store.state.settings.dayStart);
-    return `“${short(t.title)}” 완료${next ? ` · 다음은 ${dayName(next.date)}` : ''}`;
-  }),
-  reopen: (t) => change(() => { store.reopen(t); }),
-  bottom: (t) => change(() => { store.place(t, t.date, store.stack(t.date).length - 1); return '맨 아래로 보냈어요'; }),
-  tomorrow: (t) => change(() => moveTo(t, addDays(t.date, 1))),
-  totoday: (t) => change(() => moveTo(t, today)),
-  edit: openEdit,
-  arrange: () => change(() => {
-    const date = dateOf(selected), list = store.stack(date), out = arrange(list, startOf(date));
-    if (out.every((t, i) => t === list[i])) return '이미 가장 알맞은 순서예요';
-    store.reorder(date, out);
-    return '시간과 중요도에 맞춰 정리했어요';
-  }),
-  rollover: () => change(() => {
-    const list = store.overdue(today);
-    [...list].reverse().forEach((t) => { t.time = null; store.place(t, today, 0); });   // 지난 시각은 의미가 없어 지움
-    selected = weekStart = today;
-    return `${list.length}개를 오늘로 옮겼어요`;
-  }),
-};
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act]');
+$('swatches').onclick = (e) => {
+  const b = e.target.closest('[data-color]');
   if (!b) return;
-  const t = store.get(b.closest('[data-id]')?.dataset.id);
-  ACTIONS[b.dataset.act](t);
-});
-$('main').addEventListener('toggle', (e) => { if (e.target.matches('.donebox')) doneOpen = e.target.open; }, true);
+  store.state.settings.color = b.dataset.color;
+  store.save(); render(); $('q').focus();
+};
+$('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.addTo === 'top' ? 'bottom' : 'top'; store.save(); render(); };
 
-/* ---------- 날짜 이동 ---------- */
-function select(day) { selected = day; render(); renderChips(); }
-$('days').onclick = (e) => { const b = e.target.closest('[data-day]'); if (b) { select(b.dataset.day); $('days').querySelector('[aria-current=true]')?.focus({ preventScroll: true }); } };
-const shiftWeek = (n) => { weekStart = addDays(weekStart, n); select(weekStart); };
-$('prevWeek').onclick = () => shiftWeek(-7);
-$('nextWeek').onclick = () => shiftWeek(7);
-$('goToday').onclick = () => { weekStart = today; select(today); };
-
-/* ---------- 끌어서 옮기기 ---------- */
-const clearMarks = () => document.querySelectorAll('.drop-before, .drop-after, .over').forEach((n) => n.classList.remove('drop-before', 'drop-after', 'over'));
-function dropTarget(x, y) {
-  const el = document.elementFromPoint(x, y);
-  const day = el?.closest('[data-day]');
-  if (day) return { day, date: dateOf(day.dataset.day) };
-  const li = el?.closest('.task');
-  if (!li || li.dataset.id === drag.id) return null;
-  const r = li.getBoundingClientRect();
-  return { li, after: y > r.top + r.height / 2 };
+/* ---------- 스티커 동작 ---------- */
+function finish(t, date, min) {
+  const was = t.doneAt;
+  change(() => {
+    const next = store.complete(t, date, min, today);
+    if (was) return '';
+    return `“${short(t.title)}” ${date === today ? '' : `${dayName(date)} `}${hourText(min)}에 끝냈어요${next ? `. 다음은 ${dayName(next.date)}` : ''}`;
+  });
 }
-$('main').addEventListener('pointerdown', (e) => {
-  const grip = e.target.closest('[data-grip]');
-  if (!grip || e.button || drag) return;
-  const li = grip.closest('.task');
-  const ghost = document.createElement('div');
-  ghost.className = 'ghostcard';
-  ghost.textContent = store.get(li.dataset.id).title;
-  drag = { id: li.dataset.id, li, ghost, x: e.clientX, y: e.clientY, on: false, pointer: e.pointerId, target: null };
-  grip.setPointerCapture(e.pointerId);
+/** 색 꼬리: 안 끝낸 일은 지금 시간을 적고, 끝낸 일이나 지난 날의 일은 시간을 고르게 함 */
+function tail(t) {
+  if (!t.doneAt && !(t.date && t.date < today)) return finish(t, today, nowMin());
+  editing = t.id;
+  $('hourName').textContent = `${t.title} · ${dayText(t.date, today).full}`;
+  $('hourGrid').className = `hourgrid c-${t.color}`;
+  const cur = t.doneAt ? Math.floor(store.minOf(t.doneAt) / 60) : -1;
+  $('hourGrid').innerHTML = [['오전', 0], ['오후', 12]].map(([name, from]) => `<span>${name}</span>` + Array.from({ length: 12 }, (_, i) =>
+    `<button data-hour="${from + i}" aria-pressed="${from + i === cur}" aria-label="${name} ${hourText((from + i) * 60)}">${hourText((from + i) * 60)}</button>`).join('')).join('');
+  $('reopen').hidden = !t.doneAt;
+  $('hourDlg').showModal();
+}
+$('hourGrid').onclick = (e) => {
+  const b = e.target.closest('[data-hour]'), t = store.get(editing);
+  if (!b) return;
+  $('hourDlg').close();
+  if (t) finish(t, t.date, +b.dataset.hour * 60);
+};
+$('reopen').onclick = () => {
+  const t = store.get(editing);
+  $('hourDlg').close();
+  if (t) change(() => { store.reopen(t); return '완료를 취소했어요'; });
+};
+function rollover() {
+  change(() => {
+    const list = store.overdue(today);
+    list.forEach((t) => { t.time = null; store.stick(t, today); });      // 지난 시각은 뜻이 없어 지움
+    return `${list.length}장을 오늘로 옮겨 붙였어요`;
+  });
+  goTo(monday(today), sideOf(today));
+}
+let dragEnded = 0;
+document.addEventListener('click', (e) => {
+  if (Date.now() - dragEnded < 80) return;       // 끌어다 놓은 직후의 클릭은 무시
+  const b = e.target.closest('[data-act]');
+  if (b) {
+    if (b.dataset.act === 'rollover') return rollover();
+    const t = store.get(b.closest('[data-id]').dataset.id);
+    return b.dataset.act === 'edit' ? openEdit(t) : tail(t);
+  }
+  if (e.target.matches('.slots[data-date]')) {   // 빈 줄을 누르면 그 자리에 쓰기
+    target = { date: e.target.dataset.date, row: rowAt(e.target, e.clientY) };
+    render(); renderChips(); $('q').focus({ preventScroll: !single.matches });
+  }
 });
+
+/* ---------- 끌어서 붙이기 (마우스: 바로, 손가락: 길게 눌러서) + 밀어서 넘기기 ---------- */
+function rowAt(slots, y) {
+  const r = slots.getBoundingClientRect(), n = +slots.style.getPropertyValue('--n');
+  return Math.max(0, Math.min(n - 1, Math.floor((y - r.top) / (r.height / n))));
+}
+$('book').addEventListener('pointerdown', (e) => {
+  if (e.button || drag || flipping || !e.isPrimary) return;
+  const el = e.target.closest('.stk');
+  press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', el, pointer: e.pointerId, timer: 0 };
+  if (el && press.touch) {
+    press.timer = setTimeout(() => startDrag(press.x, press.y), 280);
+    // 끄는 동안 화면이 스크롤되지 않게. 책장이 넘어가 원래 스티커가 사라져도 이 요소로 계속 전달됨
+    e.target.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });
+  }
+});
+function startDrag(x, y) {
+  if (!press?.el) return;
+  const r = press.el.getBoundingClientRect();
+  const ghost = press.el.cloneNode(true);
+  ghost.classList.add('ghost-stk');
+  ghost.style.cssText = `--r:0; width:${r.width}px; height:${r.height}px; right:auto`;
+  document.body.append(ghost);
+  document.body.classList.add('drag');
+  press.el.classList.add('dragging');
+  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, x, y, on: true, drop: null, edge: 0, edgeTimer: 0 };
+  if (press.touch) navigator.vibrate?.(12);
+  dragMove();
+  requestAnimationFrame(autoScroll);
+}
 function dragMove() {
-  drag.ghost.style.transform = `translate(${Math.min(drag.x + 12, innerWidth - 200)}px, ${drag.y + 8}px)`;
-  clearMarks();
-  drag.target = dropTarget(drag.x, drag.y);
-  if (drag.target?.day) drag.target.day.classList.add('over');
-  else if (drag.target) drag.target.li.classList.add(drag.target.after ? 'drop-after' : 'drop-before');
+  drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
+  document.querySelectorAll('.dropmark').forEach((n) => n.remove());
+  drag.drop = null;
+  const slots = !flipping && document.elementFromPoint(drag.x, drag.y)?.closest('.slots');
+  if (slots) {
+    let row = rowAt(slots, drag.y);
+    const isStack = 'stack' in slots.dataset;
+    if (isStack) row = Math.min(row, store.stack().filter((t) => t.id !== drag.id).length);
+    drag.drop = { date: isStack ? null : slots.dataset.date, row };
+    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${row}"></div>`);
+  }
+  // 책 가장자리에 잠시 대고 있으면 넘어감
+  const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
+  const edge = drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
+  if (edge !== drag.edge) {
+    clearTimeout(drag.edgeTimer);
+    drag.edge = edge;
+    if (edge) armEdge();
+  }
 }
-function autoScroll() {                          // 화면 끝에 닿으면 목록이 따라 움직임
-  if (!drag?.on) return;
-  const v = drag.y < 70 ? -9 : drag.y > innerHeight - 70 ? 9 : 0;
+function armEdge() { drag.edgeTimer = setTimeout(() => { if (drag?.edge) { turn(drag.edge); armEdge(); } }, 650 + (flipping ? FLIP_MS : 0)); }
+function autoScroll() {                          // 화면 위아래 끝에 닿으면 따라 움직임
+  if (!drag) return;
+  const v = drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
   if (v) { scrollBy(0, v); dragMove(); }
   requestAnimationFrame(autoScroll);
 }
-$('main').addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.pointer) return;
-  if (!drag.on) {
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-    drag.on = true;
-    document.body.append(drag.ghost);
-    document.body.classList.add('drag');
-    drag.li.classList.add('dragging');
-    requestAnimationFrame(autoScroll);
-  }
-  drag.x = e.clientX; drag.y = e.clientY;
-  dragMove();
+document.addEventListener('pointermove', (e) => {
+  if (!press || e.pointerId !== press.pointer) return;
+  if (drag) { drag.x = e.clientX; drag.y = e.clientY; return dragMove(); }
+  if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < (press.touch ? 9 : 5)) return;
+  if (press.touch) clearTimeout(press.timer), press.el = null;            // 길게 누르기 전에 움직이면 스크롤·넘기기
+  else if (press.el) startDrag(e.clientX, e.clientY);
 });
 function endDrag(commit) {
+  clearTimeout(press?.timer);
+  press = null;
   if (!drag) return;
-  const { id, li, ghost, target, on } = drag;
+  const { id, ghost, drop, edgeTimer } = drag;
+  clearTimeout(edgeTimer);
   drag = null;
+  dragEnded = Date.now();
+  const at = ghost.getBoundingClientRect();
   ghost.remove();
-  li.classList.remove('dragging');
   document.body.classList.remove('drag');
-  clearMarks();
+  document.querySelectorAll('.dropmark').forEach((n) => n.remove());
+  document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   const t = store.get(id);
-  if (!commit || !on || !target || !t) return;
-  if (target.day) { if (target.date !== t.date) change(() => moveTo(t, target.date)); return; }
-  const rest = store.stack(t.date).filter((x) => x !== t);
-  const i = rest.findIndex((x) => x.id === target.li.dataset.id);
-  change(() => { store.place(t, t.date, i + (target.after ? 1 : 0)); });
+  if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.row === t.row)) return;
+  const undone = t.doneAt && !drop.date;
+  change(() => {
+    if (!drop.date) store.toStack(t, drop.row);
+    else {
+      const moved = t.date !== drop.date;
+      store.stick(t, drop.date, drop.row);
+      if (moved && t.doneAt) t.doneAt = store.stamp(drop.date, store.minOf(t.doneAt));
+    }
+    return undone ? '다시 할 일로 Todo 스택에 쌓았어요' : '';
+  }, { id, at });
 }
-$('main').addEventListener('pointerup', (e) => { if (e.pointerId === drag?.pointer) endDrag(true); });
-$('main').addEventListener('pointercancel', (e) => { if (e.pointerId === drag?.pointer) endDrag(false); });
-$('main').addEventListener('keydown', (e) => {
-  const grip = e.target.closest('[data-grip]');
-  const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-  if (!grip || !step) return;
-  e.preventDefault();
-  const t = store.get(grip.closest('.task').dataset.id);
-  const i = store.stack(t.date).indexOf(t) + step;
-  if (i < 0 || i >= store.stack(t.date).length) return;
-  change(() => { store.place(t, t.date, i); });
-  $('main').querySelector(`[data-id="${t.id}"] [data-grip]`).focus();
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== press?.pointer) return;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  const swipe = !drag && press.touch && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5;
+  endDrag(true);
+  if (swipe) { dragEnded = Date.now(); turn(dx < 0 ? 1 : -1); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') endDrag(false); });
+document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.pointer) endDrag(false); });
+$('book').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
 /* ---------- 수정 창 ---------- */
 function openEdit(t) {
   editing = t.id;
+  editColor = t.color;
+  $('editColors').innerHTML = swatches(editColor);
   const f = $('editForm').elements;
   f.title.value = t.title;
   f.date.value = t.date || '';
@@ -324,18 +357,20 @@ function openEdit(t) {
   f.star.checked = t.star;
   $('editDlg').showModal();
 }
+$('editColors').onclick = (e) => {
+  const b = e.target.closest('[data-color]');
+  if (b) { editColor = b.dataset.color; $('editColors').innerHTML = swatches(editColor); $('editColors').querySelector(`[data-color=${editColor}]`).focus(); }
+};
 $('editForm').onsubmit = () => {
   const t = store.get(editing), f = $('editForm').elements;
   if (!t || !f.title.value.trim()) return;
-  const was = { date: t.date, time: t.time };
+  const was = t.date;
   change(() => {
     store.edit(t, {
-      title: f.title.value, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
+      title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
       repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, star: f.star.checked,
     });
-    const moved = t.date !== was.date;
-    if (moved || (t.time !== was.time && t.time != null)) store.drop(t, t.date, 'top', startOf(t.date));
-    return moved ? `${dayName(t.date)} 스택으로 옮겼어요` : '';
+    return t.date !== was ? `${dayName(t.date)}에 옮겨 붙였어요` : '';
   });
 };
 $('delTask').onclick = () => {
@@ -345,12 +380,8 @@ $('delTask').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-/* ---------- 설정·백업 ---------- */
-$('openSettings').onclick = () => { $('dayStart').value = toHM(store.state.settings.dayStart); $('setDlg').showModal(); };
-$('dayStart').onchange = () => {
-  const v = fromHM($('dayStart').value);
-  if (v != null) { store.state.settings.dayStart = v; store.save(); render(); }
-};
+/* ---------- 백업 ---------- */
+$('openSettings').onclick = () => $('setDlg').showModal();
 $('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' }));
@@ -378,21 +409,14 @@ addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내
   store.load();
   render();
 });
-let shownMin = nowMin();
-function tick() {                                 // 예상 시각과 날짜가 시간에 맞춰 바뀜
-  if (drag || (nowMin() === shownMin && toKey(new Date()) === today)) return;
-  shownMin = nowMin();
+function tick() {                                 // 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
-  if (now !== today) {
-    if (selected === today) selected = now;
-    if (weekStart === today) weekStart = now;
-    today = now;
-    renderChips();
-  }
-  const act = document.activeElement, id = act?.closest?.('#main [data-id]')?.dataset.id;
-  const sel = act?.dataset?.act ? `[data-act="${act.dataset.act}"]` : '[data-grip]';
+  if (now === today || drag || flipping) return;
+  const onToday = week === monday(today) && side === sideOf(today);
+  today = now;
+  renderChips();
   render();
-  if (id) $('main').querySelector(`[data-id="${id}"] ${sel}`)?.focus({ preventScroll: true });
+  if (onToday) goTo(monday(today), sideOf(today));
 }
 setInterval(tick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
