@@ -244,6 +244,11 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .todo h2 { flex-direction: column; align-items: stretch; justify-content: flex-end; }
   .todo h2 button { justify-content: center; padding: 0 2px; min-height: 30px; }
 }
+/* 크롬 위젯 설치 안내는 확장 프로그램을 쓸 수 있는 PC에서만 */
+.steps { padding-left: 20px; margin-top: 8px; }
+.steps li { margin-bottom: 5px; }
+.steps a { font-weight: 700; color: var(--acc); }
+@media (hover: none), (max-width: 760px) { .desktop { display: none; } }
 /* 휴대폰: 한 면씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
   :root { --row: calc(46px * var(--grow)); --head: 88px; --pt: 11px; --px: 11px; --pb: 11px; --tail: calc(36px * var(--fs)); }

@@ -1,0 +1,23 @@
+/* 크롬 위젯(작은 창)용. 색·스티커 모양은 style.css를 그대로 씀 */
+:root { --tail: calc(46px * var(--fs)); }
+body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; padding: 12px; color: var(--acc); }
+.writer input { font-size: calc(19px * var(--fk)); }
+.writer .tail { width: 40px; }
+.under { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
+#star { color: var(--red); border-color: var(--red); }
+#star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
+.chips { order: 0; flex: none; min-height: 0; }
+.chips:empty { display: none; }
+.sheet { flex: 1 0 auto; background: var(--paper); color: var(--ink); border: 7px solid var(--lea); border-radius: 11px; outline: 1px dashed var(--stitch); outline-offset: -4px; padding: 6px 7px 12px; }
+.sheet h2 { margin: 0; padding: 9px 2px 6px; font-size: 13.5px; line-height: 1.2; color: var(--print); }
+.box { border: 2px solid var(--red); border-radius: 6px; padding: 0 5px 6px; margin-top: 4px; background: color-mix(in srgb, var(--red) 5%, transparent); }
+.box h2 { color: var(--red); }
+.box .ttl.star { text-decoration: none; }
+.sheet .stk { position: relative; inset: auto; height: auto; min-height: 38px; margin-bottom: 4px; }
+.sheet .stk .txt { cursor: default; user-select: text; -webkit-user-select: text; align-self: center; padding: 5px 8px; line-height: 1.2; }
+.sheet .ttl { font-size: calc(18px * var(--ts)); }
+.sheet .stk .tail { font-size: calc(17px * var(--ts)); }
+.sheet .stk.new { animation: pop .25s ease-out; }
+@keyframes pop { from { transform: translateY(-10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet .stk.new { animation: none; } }
+.sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }

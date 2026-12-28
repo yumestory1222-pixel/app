@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>할 일 스택</title>
+  <style>
+    html, body { margin: 0; }
+    body { width: 380px; height: 560px; display: flex; flex-direction: column; font: 14px/1.3 "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f7f5ee; color: #23221f; }
+    body.side { width: auto; height: 100vh; }
+    iframe { flex: 1; min-height: 0; border: 0; width: 100%; }
+    nav { display: flex; gap: 6px; padding: 7px 10px; border-top: 1px solid #d9d6cc; }
+    button { flex: 1; font: inherit; color: inherit; min-height: 36px; border: 1px solid #b9b5a8; border-radius: 6px; background: #fff; cursor: pointer; }
+    button:hover { background: #ebe7db; }
+    .side #pin { display: none; }
+  </style>
+</head>
+<body>
+  <iframe id="todo" title="할 일 적기" src="https://yumestory1222-pixel.github.io/app/todo/widget.html"></iframe>
+  <nav>
+    <button id="open">다이어리 열기</button>
+    <button id="pin">화면 옆에 고정</button>
+  </nav>
+  <script src="popup.js"></script>
+</body>
+</html>

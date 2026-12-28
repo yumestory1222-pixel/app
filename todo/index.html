@@ -28,7 +28,7 @@
         <button class="deskbtn" id="goToday">이번 주</button>
         <button class="deskbtn icon" data-turn="1" aria-label="다음으로 넘기기"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
         <button class="deskbtn" id="openFonts">꾸미기</button>
-        <button class="deskbtn" id="openSettings">백업</button>
+        <button class="deskbtn" id="openSettings">백업<span class="desktop">·위젯</span></button>
       </nav>
       <div class="under">
         <div class="swatches" id="swatches" role="group" aria-label="스티커 색"></div>
@@ -119,12 +119,23 @@
   </dialog>
 
   <dialog id="setDlg" aria-labelledby="setTitle">
-    <h2 id="setTitle">백업</h2>
+    <h2 id="setTitle">백업<span class="desktop">·위젯</span></h2>
+    <h3>백업</h3>
     <p class="muted">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
     <div class="dlgbtns">
       <button id="exportBtn" class="ghost">백업 저장</button>
       <label class="ghost filebtn">백업 불러오기<input id="importFile" type="file" accept=".json,application/json"></label>
       <button class="primary" data-close>닫기</button>
+    </div>
+    <div class="desktop">
+      <h3>크롬 위젯</h3>
+      <p class="muted">PC 크롬의 도구 막대에서 할 일을 바로 적을 수 있어요.</p>
+      <ol class="muted steps">
+        <li><a href="chrome-widget.zip" download>위젯 내려받기</a> 후 압축을 풀어요.</li>
+        <li>크롬 주소창에 <b>chrome://extensions</b>를 입력하고 오른쪽 위 <b>개발자 모드</b>를 켜요.</li>
+        <li><b>압축해제된 확장 프로그램을 로드</b>를 누르고 압축을 푼 <b>todo-chrome-widget</b> 폴더를 골라요.</li>
+        <li>퍼즐 모양 버튼에서 <b>할 일 스택 위젯</b> 옆 핀을 눌러 고정해요.</li>
+      </ol>
     </div>
   </dialog>
 
