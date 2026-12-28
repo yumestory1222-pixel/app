@@ -49,12 +49,15 @@ export { clean as cleanTask };
 function clean(t) {
   t = dated(t);
   if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
+  const name = t.title.trim().slice(0, 300), words = cleanLinks(t.links, name);
+  const url = (typeof t.url === 'string' && urlOf(t.url)) || words.find((l) => l.word === name)?.url;   // 예전에 할 일 전체에 단 링크는 스티커 링크로
   const doneAt = Number.isFinite(t.doneAt) && t.doneAt > 0 && t.doneAt < 8e15 ? t.doneAt : null;
   const date = isKey(t.date) ? t.date : doneAt ? toKey(new Date(doneAt)) : null, wait = !!date && !doneAt && t.wait === true;
   return {
     id: typeof t.id === 'string' && /^[\w-]{1,40}$/.test(t.id) ? t.id : newId(),
-    title: t.title.trim().slice(0, 300),
-    links: cleanLinks(t.links, t.title.trim().slice(0, 300)),
+    title: name,
+    links: words.filter((l) => l.word !== name),
+    ...(url && { url }),                                       // 스티커 링크. 없으면 항목도 없음
     note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
     color: colorId(t.color) || DEFAULT_COLOR,
     date, wait,
@@ -198,6 +201,7 @@ export function edit(task, fields) {
   const moved = fields.date !== task.date, starred = !!fields.star !== task.star, dow = moved || fields.repeat !== task.repeat ? null : task.dow;
   const c = clean({ ...task, ...fields, wait: task.wait && !!fields.date, dow, doneAt: fields.date ? task.doneAt : null });
   if (!c) return;
+  delete task.url;
   Object.assign(task, c);
   if (!moved) { if (!task.date && starred) toStack(task, task.star ? Infinity : 0); return; }
   if (task.date) {

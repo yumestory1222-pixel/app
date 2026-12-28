@@ -17,7 +17,10 @@ export function rowsFor(week, withTodo, today) {
 }
 
 /** 할 일 글자. 링크를 단 단어는 누르면 열리게(data-url) 감쌈. 겹치면 긴 단어가 먼저 */
-export function titleHtml(t) {
+const CHAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1.2-1.2"/></svg>';
+/** 스티커 글자. 스티커 링크가 있으면 앞에 누르면 열리는 아이콘 */
+export const titleHtml = (t) => (t.url ? `<span class="lnk go" role="link" data-url="${esc(t.url)}" title="${esc(t.url)}" aria-label="링크 열기">${CHAIN}</span>` : '') + wordsHtml(t);
+function wordsHtml(t) {
   const url = store.linksOf(t);
   if (!url.size) return esc(t.title);
   const any = [...url.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
