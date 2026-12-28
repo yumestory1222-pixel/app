@@ -115,7 +115,16 @@ button.chip:hover { background: #fff; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
 .hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--sans); color: var(--print); }
-.page footer { height: 50px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
+/* 일정대기 칸. 넓은 화면에서는 두 면의 테두리가 책 가운데에서 이어짐 */
+.wait { position: relative; margin-top: 5px; }
+.wait::before { content: ''; position: absolute; inset: 0 -4px -3px; border: 2px solid var(--acc); border-radius: 6px; background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
+.page.left .wait::before { right: -14px; border-right: 0; border-radius: 6px 0 0 6px; }
+.page.right .wait::before { left: -14px; border-left: 0; border-radius: 0 6px 6px 0; }
+.wait h3 { position: relative; margin: 0; height: 27px; padding: 0 0 1px 6px; display: flex; align-items: center; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
+.page.right .wait h3 { visibility: hidden; }
+.wait .slots { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 0 / 100% calc(100% - 1px) no-repeat; }
+.wait .slots > .stk, .wait .slots > .target, .wait .slots > .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 5px); }
+.page footer { height: 46px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
 .left .corner { left: 0; } .right .corner { right: 0; }
@@ -271,6 +280,8 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book::after { left: auto; right: 24px; width: 11px; height: 50px; }
   .book.show-left .page.right:not(.leaf *), .book.show-right .page.left:not(.leaf *) { display: none; }
   .page, .page.left, .page.right { border-radius: 4px; padding: 0 5px; }
+  .page.left .wait::before, .page.right .wait::before { inset: 0 -2px -3px; border: 2px solid var(--acc); border-radius: 6px; }
+  .page.right .wait h3 { visibility: visible; }
   .daycol h2 { padding: 0 0 10px 12px; font-size: 12px; gap: 4px; }
   .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 한 면씩 보이므로 늘 표시 */
   .daycol h2 b { font-size: 17px; }

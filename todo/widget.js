@@ -31,7 +31,7 @@ function render() {
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (name, l) => (l.length ? `<h2>${name}</h2>${l.map(sticker).join('')}` : '');
   $('list').innerHTML = `<section class="box" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일이 없어요</p>'}</section>`
-    + part('오늘 할 일', now) + `<h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}`;
+    + part('오늘 할 일', now) + `<h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}` + part('일정대기', store.waiting());
   fresh = null;
 }
 function toast(msg, undo) {
