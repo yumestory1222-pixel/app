@@ -5,6 +5,7 @@ import { hexOf, PALETTE } from './colors.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
+import * as sync from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 let today = toKey(new Date());
@@ -195,13 +196,16 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) { 
 $('list').addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
 $('list').addEventListener('contextmenu', (e) => { if (press?.touch) e.preventDefault(); });
 
-addEventListener('storage', (e) => {              // 다이어리에서 바꾼 내용 반영
-  if (e.key !== store.STORE_KEY && e.key !== null) return;
+function refresh() {                              // 다이어리나 다른 기기에서 바꾼 내용 반영
   endDrag(false);
   undoSnap = null;
   $('toast').hidden = true;
-  store.load();
   render();
+}
+addEventListener('storage', (e) => {
+  if (e.key !== store.STORE_KEY && e.key !== null) return;
+  store.load();
+  refresh();
 });
 setInterval(() => {                              // 옆에 고정해 둔 채 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
@@ -211,4 +215,5 @@ setInterval(() => {                              // 옆에 고정해 둔 채 자
 store.load();
 render();
 $('q').focus();
+sync.start({ changed: refresh, busy: () => !!drag });   // 다이어리에서 로그인해 두었으면 위젯도 주고받음
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

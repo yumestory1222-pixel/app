@@ -45,6 +45,7 @@ function dated(t) {
 }
 
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
+export { clean as cleanTask };
 function clean(t) {
   t = dated(t);
   if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
@@ -72,7 +73,7 @@ function clean(t) {
 }
 export const FREQ = { daily: '매일', weekly: '매주', yearly: '매년' };
 /** 루틴 {title, color, freq, dows: 매주 하는 요일들, md: 매년 하는 날 'MM-DD', time} */
-function cleanRoutine(r) {
+export function cleanRoutine(r) {
   if (!r || typeof r.title !== 'string' || !r.title.trim()) return null;
   const freq = typeof r.freq === 'string' && Object.hasOwn(FREQ, r.freq) ? r.freq : 'daily';
   const dows = [...new Set(Array.isArray(r.dows) ? r.dows.filter((d) => int(d, 0, 6) != null) : [])].sort((a, b) => (a + 6) % 7 - (b + 6) % 7);
@@ -125,8 +126,12 @@ export function load() {
   if (Array.isArray(data?.tasks) && data.tasks.some((t) => dated(t) !== t)) save();   // 옮긴 날짜가 다음 주에 또 바뀌지 않게
 }
 export function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; } catch { return false; }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { return false; }
+  globalThis.dispatchEvent?.(new Event('todo-saved'));        // 연동(sync.js)에 알림
+  return true;
 }
+/** 다른 기기와 합친 할 일·루틴·링크로 바꿈. 꾸미기는 그대로 */
+export const replace = (data) => { state = sanitize({ ...state, ...data }); };
 export const snapshot = () => JSON.stringify(state);
 export const restore = (snap) => { state = sanitize(JSON.parse(snap)); };
 

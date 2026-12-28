@@ -147,8 +147,13 @@
 
   <dialog id="setDlg" aria-labelledby="setTitle">
     <h2 id="setTitle">백업<span class="desktop">·위젯</span></h2>
+    <div id="syncBox" hidden>
+      <h3>PC·휴대폰 연동</h3>
+      <p id="syncText" class="muted" role="status"></p>
+      <div class="dlgbtns"><button id="syncBtn" class="primary"></button></div>
+    </div>
     <h3>백업</h3>
-    <p class="muted">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
+    <p class="muted" id="backupText">할 일은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
     <div class="dlgbtns">
       <button id="exportBtn" class="ghost">백업 저장</button>
       <label class="ghost filebtn">백업 불러오기<input id="importFile" type="file" accept=".json,application/json"></label>

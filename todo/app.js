@@ -4,6 +4,7 @@ import { hexOf, PALETTE } from './colors.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
+import * as sync from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const FLIP_MS = 750;
@@ -716,7 +717,7 @@ $('fontList').onclick = async (e) => {
 };
 
 /* ---------- 백업 ---------- */
-$('openSettings').onclick = () => $('setDlg').showModal();
+$('openSettings').onclick = () => { readySync(); $('setDlg').showModal(); };
 $('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' }));
@@ -732,20 +733,57 @@ $('importFile').onchange = async () => {
   try { data = store.sanitize(JSON.parse(await file.text())); } catch { /* 아래에서 안내 */ }
   $('setDlg').close();
   if (!data) return toast('할 일 스택 백업 파일이 아니에요. 바뀐 것은 없어요.');
-  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length + data.routines.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
+  change(() => { store.restore(JSON.stringify(data)); applyLook(); return `백업에서 ${data.tasks.length + data.routines.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요${sync.status.kind === 'off' ? '' : ' (연동한 기기도 함께)'}`; });
 };
 
 /* ---------- 시작 ---------- */
-addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내용 반영
-  if (e.key !== store.STORE_KEY && e.key !== null) return;
+function refresh() {                              // 다른 탭이나 기기에서 바꾼 내용 반영
   endDrag(false);
   undoSnap = null;
   $('toast').hidden = true;
-  store.load();
   applyLook();
   render();
   if ($('linkDlg').open) renderWords();
+}
+addEventListener('storage', (e) => {
+  if (e.key !== store.STORE_KEY && e.key !== null) return;
+  store.load();
+  refresh();
 });
+
+/* ---------- PC·휴대폰 연동 ---------- */
+let syncNote = '';                               // 로그인하다 생긴 일
+function renderSync() {
+  const { kind, text, email } = sync.status, on = kind !== 'off' && kind !== 'login';
+  $('syncBox').hidden = !sync.available;
+  $('syncText').textContent = syncNote || {
+    off: '같은 구글 계정으로 로그인한 기기끼리 할 일이 자동으로 맞춰져요. 이 기기에 있던 할 일은 지워지지 않고 합쳐져요.',
+    login: '로그인이 풀려서 연동이 멈췄어요. 다시 로그인해 주세요. 할 일은 이 기기에 그대로 있어요.',
+    wait: `${email} 계정과 맞추고 있어요…`,
+    ok: `${email} 계정으로 연동 중이에요. 바꾸면 바로 다른 기기에도 나타나요. 색·글꼴·글씨 크기는 기기마다 따로예요.`,
+    offline: `${email} 계정으로 연동 중이에요. 지금은 인터넷이 끊겨서, 다시 연결되면 맞출게요.`,
+    error: text,
+  }[kind];
+  $('syncBtn').textContent = on ? '연동 끄기' : '구글로 로그인';
+  $('syncBtn').className = on ? 'ghost' : 'primary';
+  $('backupText').hidden = on;
+}
+$('syncBtn').onclick = async () => {
+  syncNote = '';
+  if (!['off', 'login'].includes(sync.status.kind)) { await sync.logout(); return toast('연동을 껐어요. 할 일은 이 기기에 그대로 있어요.'); }
+  try { await sync.login(); } catch (e) {
+    syncNote = { 'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/popup-blocked': '로그인 창이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러 주세요.', 'auth/network-request-failed': '인터넷 연결을 확인해 주세요.', 'auth/unauthorized-domain': 'Firebase의 승인된 도메인에 이 사이트 주소가 없어요.' }[e.code] ?? `로그인하지 못했어요. (${e.code || '알 수 없는 오류'})`;
+  }
+  renderSync();
+};
+/** 창을 열 때 미리 준비해 둠 */
+async function readySync() {
+  renderSync();
+  if (!sync.available) return;
+  $('syncBtn').disabled = true;
+  try { await sync.prepare(); syncNote = ''; $('syncBtn').disabled = false; } catch { syncNote = '연동 준비를 하지 못했어요. 인터넷 연결을 확인하고 이 창을 다시 열어 주세요.'; }
+  renderSync();
+}
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
   const now = toKey(new Date());
   if (now === today || drag || flipping) return;
@@ -762,4 +800,5 @@ store.load();
 applyLook();
 render();
 renderChips();
+sync.start({ changed: refresh, status: renderSync, busy: () => !!drag || flipping });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
