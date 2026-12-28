@@ -1,6 +1,6 @@
 // 크롬 위젯: 할 일을 바로 적고 끝내는 작은 창. 다이어리와 같은 저장소(localStorage)를 써서 서로 바로 반영됨
 import { dayText, durText, hourText, toHM, toKey, WEEK, weekday } from './dates.js';
-import { esc, REPEAT } from './book.js';
+import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
@@ -17,7 +17,7 @@ const starOn = () => $('star').getAttribute('aria-pressed') === 'true';
 function sticker(t) {
   const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`].filter(Boolean).join(' ');
   return `<div class="stk${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
-    <div class="txt"><span class="ttl${t.star ? ' star' : ''}">${esc(t.title)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</div>
+    <div class="txt"><span class="ttl${t.star ? ' star' : ''}">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</div>
     <button class="tail" aria-label="${esc(t.title)}, 끝냄으로 표시" title="끝냄으로 표시"></button></div>`;
 }
 function render() {
@@ -101,6 +101,8 @@ $('addForm').onsubmit = (e) => {
 };
 $('list').onclick = (e) => {
   if (dragged) return;
+  const link = e.target.closest('.lnk');
+  if (link) return void open(link.dataset.url, '_blank', 'noopener');
   const id = e.target.closest('.tail')?.closest('[data-id]').dataset.id;
   if (!id) return;
   change(() => {
