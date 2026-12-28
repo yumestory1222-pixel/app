@@ -43,6 +43,9 @@ export function todo(week, rows, cols = 1) {
 export const TOP_COLS = 3;
 export const todoTop = (week) => todo(week, Math.floor(store.stack().length / TOP_COLS) + 1, TOP_COLS);   // 끝에 놓을 빈자리 하나는 늘 남김
 
+/** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
+const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');
+
 export function page(side, week, rows, today, target, withTodo) {
   const col = (i, n = rows, cls = '') => dayCol(addDays(week, i), n, today, target, cls);
   let cols;
@@ -54,5 +57,6 @@ export function page(side, week, rows, today, target, withTodo) {
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
     : `<span>${MONTH_EN[fromKey(addDays(week, 3)).getMonth()]}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
-  return `<div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div><footer>${foot}</footer>`;
+  const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
+  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours()}</div><div class="cols">${cols}</div><footer>${foot}</footer>`;
 }
