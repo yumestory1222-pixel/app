@@ -1,3 +1,5 @@
+/* 맨 위 월: 나눔명조 Bold(OFL)에서 숫자·"월"·"–"만 뽑은 파일 */
+@font-face { font-family: TodoMonth; src: url(month.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 :root {
   --fs: 1;                 /* 글씨 크기 배율 (설정) */
   --grow: max(1, var(--fs));   /* 글씨가 커지면 줄도 높아짐. 작아질 때는 누르기 쉽게 그대로 */
@@ -82,7 +84,7 @@ button.chip:hover { background: #ffffff33; }
 .page.right::after { background: linear-gradient(90deg, #0000003b, #00000012 3%, transparent 11%); }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .daycol h2 { margin: 0; height: var(--head); padding: 0 0 14px 20px; display: flex; align-items: flex-end; gap: 7px; font-size: 13.5px; font-weight: 400; line-height: 1; color: var(--print); white-space: nowrap; }
-.month { position: absolute; top: 20px; left: 34px; font-size: 25px; font-weight: 700; line-height: 1; color: var(--print); }
+.month { position: absolute; top: 15px; left: 33px; font: 700 35px/1 TodoMonth, "Nanum Myeongjo", AppleMyungjo, Batang, serif; color: var(--print); }
 .month.same { display: none; }               /* 펼친 두 면의 달이 같으면 왼쪽에만 */
 .daycol h2 b { font: 400 20px/.85 var(--serif); }
 .daycol.today h2 { color: var(--red); }
@@ -191,7 +193,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
 }
 /* 휴대폰: 한 면씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
-  :root { --row: calc(46px * var(--grow)); --head: 80px; --tail: calc(36px * var(--fs)); }
+  :root { --row: calc(46px * var(--grow)); --head: 84px; --tail: calc(36px * var(--fs)); }
   #app { padding: calc(env(safe-area-inset-top) + 10px) 8px calc(env(safe-area-inset-bottom) + 70px); }
   .top { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
   #addForm { gap: 8px; }
@@ -210,7 +212,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book.show-left .page.right:not(.leaf *), .book.show-right .page.left:not(.leaf *) { display: none; }
   .page, .page.left, .page.right { border-radius: 7px; padding: 0 5px; }
   .daycol h2 { padding: 0 0 10px 12px; font-size: 12px; gap: 4px; }
-  .month, .month.same { display: block; top: 15px; left: 17px; font-size: 21px; }   /* 한 면씩 보이므로 늘 표시 */
+  .month, .month.same { display: block; top: 12px; left: 16px; font-size: 30px; }   /* 한 면씩 보이므로 늘 표시 */
   .daycol h2 b { font-size: 17px; }
   .hours i { left: 6px; font-size: 9px; }
   .stk { right: 3px; }
