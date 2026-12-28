@@ -130,7 +130,7 @@ export function save() {
   globalThis.dispatchEvent?.(new Event('todo-saved'));        // 연동(sync.js)에 알림
   return true;
 }
-/** 다른 기기와 합친 할 일·루틴·링크로 바꿈. 꾸미기는 그대로 */
+/** 다른 기기와 합친 내용으로 바꿈 */
 export const replace = (data) => { state = sanitize({ ...state, ...data }); };
 export const snapshot = () => JSON.stringify(state);
 export const restore = (snap) => { state = sanitize(JSON.parse(snap)); };
