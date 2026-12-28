@@ -29,7 +29,7 @@ export function sticker(t, row, col = 0) {
   const time = t.doneAt ? hourText(store.minOf(t.doneAt)) : '';
   const label = t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
   return `<div class="stk" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
-    <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.star ? ' star' : ''}${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
+    <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }
 

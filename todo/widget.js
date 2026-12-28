@@ -18,7 +18,7 @@ const starOn = () => $('star').getAttribute('aria-pressed') === 'true';
 function sticker(t) {
   const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`].filter(Boolean).join(' ');
   return `<div class="stk${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
-    <div class="txt"><span class="ttl${t.star ? ' star' : ''}">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</div>
+    <div class="txt"><span class="ttl">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</div>
     <button class="tail" aria-label="${esc(t.title)}, 끝냄으로 표시" title="끝냄으로 표시"></button></div>`;
 }
 function render() {

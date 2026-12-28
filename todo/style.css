@@ -149,7 +149,6 @@ button.chip:hover { background: #fff; }
 .pri { position: relative; }
 .pri::before { content: ''; position: absolute; inset: 3px 0 0 -4px; border: 2px solid var(--red); border-radius: 5px; background: color-mix(in srgb, var(--red) 5%, transparent); pointer-events: none; }
 .pri h3 { position: relative; margin: 0; height: var(--row); padding: 0 0 8px 5px; display: flex; align-items: flex-end; font-size: 13.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: var(--red); }
-.pri .ttl.star { text-decoration: none; }
 .freq { position: absolute; left: 4px; top: calc(var(--r) * var(--row)); height: var(--row); margin: 0; padding-bottom: 8px; display: flex; align-items: flex-end; font-size: 13.5px; font-weight: 700; color: var(--print); }
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-radius: 5px; overflow: hidden; background: #ffffff8c; }
 .seg button { min-width: 34px; min-height: 32px; padding: 0 9px; color: var(--acc); font-size: 14px; }
@@ -166,7 +165,6 @@ button.chip:hover { background: #fff; }
 .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ttl { font-size: calc(21px * var(--ts)); font-weight: 700; }
 .ttl.long { font-size: calc(17.5px * var(--ts)); }
-.ttl.star { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .clip:has(.lnk) { padding-bottom: 3px; }   /* 한 줄일 때 밑줄이 잘리지 않게 */
 .lnk { color: #1a56a8; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; cursor: pointer; }
 .lnk:hover { background: #d7e6fa; }
