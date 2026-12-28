@@ -1,6 +1,7 @@
 // 할 일 저장(localStorage)과 조작. 화면과는 무관합니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
 import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
+import { fontOf } from './fonts.js';
 import { addDays, isKey, toKey, weekday } from './dates.js';
 
 export const STORE_KEY = 'todo-stack-v1';
@@ -41,7 +42,7 @@ export function sanitize(data) {
   const quick = [...new Set([...(Array.isArray(s.quick) ? s.quick : []), ...DEFAULT_QUICK].filter((c) => typeof c === 'string').map(colorId).filter(Boolean))].slice(0, 7);
   const color = colorId(s.color) || DEFAULT_COLOR;
   if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
-  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick } };
+  return { tasks, settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '' } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음

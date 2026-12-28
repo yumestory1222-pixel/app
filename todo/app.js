@@ -1,6 +1,7 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
+import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
 
@@ -415,6 +416,39 @@ $('delTask').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
+/* ---------- 글꼴 ---------- */
+const fontNote = (id) => {
+  const f = fontOf(id);
+  $('fontNote').innerHTML = f ? `${esc(f.name)} © ${esc(f.by)}, <a href="https://www.kogl.or.kr" target="_blank" rel="noopener">공공누리</a> 글꼴` : 'Gaegu, Google Fonts (OFL)';
+};
+function renderFonts() {
+  const cur = store.state.settings.font;
+  const item = (id, name, inner) => `<button data-font="${id}" aria-pressed="${id === cur}" aria-label="${esc(name)}">${inner}</button>`;
+  $('fontList').innerHTML = item('', '기본 손글씨', '<span class="base">기본 손글씨</span>') + FONTS.map((f) => item(f.id, f.name, `<i style="--i:${f.i}"></i>`)).join('');
+}
+$('openFonts').onclick = () => {
+  renderFonts();
+  fontNote(store.state.settings.font);
+  $('fontDlg').showModal();
+  $('fontList').querySelector('[aria-pressed=true]').focus();
+};
+$('fontList').onclick = async (e) => {
+  const b = e.target.closest('[data-font]');
+  if (!b) return;
+  const id = b.dataset.font, before = store.state.settings.font;
+  store.state.settings.font = id;
+  renderFonts();
+  $('fontList').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+  $('fontNote').textContent = '글꼴을 받는 중이에요…';
+  const ok = await applyFont(id);
+  if (store.state.settings.font !== id) return;  // 받는 동안 다른 글꼴을 고름
+  if (ok) { store.save(); return fontNote(id); }
+  store.state.settings.font = before;
+  applyFont(before);
+  renderFonts();
+  $('fontNote').textContent = '글꼴을 받지 못했어요. 인터넷 연결을 확인하고 다시 골라 주세요.';
+};
+
 /* ---------- 백업 ---------- */
 $('openSettings').onclick = () => $('setDlg').showModal();
 $('exportBtn').onclick = () => {
@@ -432,7 +466,7 @@ $('importFile').onchange = async () => {
   try { data = store.sanitize(JSON.parse(await file.text())); } catch { /* 아래에서 안내 */ }
   $('setDlg').close();
   if (!data) return toast('할 일 스택 백업 파일이 아니에요. 바뀐 것은 없어요.');
-  change(() => { store.restore(JSON.stringify(data)); return `백업에서 ${data.tasks.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
+  change(() => { store.restore(JSON.stringify(data)); applyFont(store.state.settings.font); return `백업에서 ${data.tasks.length}개를 불러왔어요. 전에 있던 목록은 바뀌었어요`; });
 };
 
 /* ---------- 시작 ---------- */
@@ -442,6 +476,7 @@ addEventListener('storage', (e) => {              // 다른 탭에서 바꾼 내
   undoSnap = null;
   $('toast').hidden = true;
   store.load();
+  applyFont(store.state.settings.font);
   render();
 });
 function tick() {                                 // 자정이 지나면 오늘을 바꿈
@@ -457,6 +492,7 @@ setInterval(tick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
 store.load();
+applyFont(store.state.settings.font);
 render();
 renderChips();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

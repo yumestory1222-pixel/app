@@ -8,7 +8,7 @@
   --row: 44px;
   --head: 92px;
   --tail: 50px;
-  --hand: Gaegu, "Nanum Pen Script", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --hand: var(--font, Gaegu), Gaegu, "Nanum Pen Script", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", serif;
   color-scheme: light;
 }
@@ -29,7 +29,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .top { display: grid; grid-template-columns: minmax(0, 620px) auto; justify-content: space-between; gap: 10px 20px; color: #f4ece2; margin-bottom: 16px; }
 #addForm { display: flex; gap: 10px; }
 .writer { flex: 1; min-width: 0; display: flex; background: #fffefa; color: var(--ink); border-radius: 2px; box-shadow: 0 2px 5px #0005; }
-.writer input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-family: var(--hand); font-size: 21px; font-weight: 700; padding: 9px 12px; }
+.writer input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-family: var(--hand); font-size: 21px; font-weight: 700; height: 44px; padding: 0 12px; }
 .writer input::placeholder { color: #77736a; font-weight: 400; }
 .writer:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
 .writer .tail { width: 56px; background: var(--c); }
@@ -139,6 +139,18 @@ form .dlgbtns { margin-top: 4px; }
 .hourgrid span { grid-column: 1 / -1; font-size: 13.5px; color: #55524b; margin-top: 4px; }
 .hourgrid button { min-height: 44px; font-family: var(--hand); font-size: 19px; font-weight: 700; background: #fff; border: 1px solid #cfcbbf; border-radius: 6px; }
 .hourgrid button:hover, .hourgrid button[aria-pressed=true] { background: var(--c); }
+
+dialog.wide { width: min(680px, calc(100vw - 24px)); }
+.sample { --c: #9dd87e; display: flex; height: 46px; max-width: 260px; background: #fffffc; box-shadow: 0 1px 3px #0004; font-family: var(--hand); font-size: 21px; font-weight: 700; margin-bottom: 8px; }
+.sample span, .sample b { display: flex; align-items: center; white-space: nowrap; }
+.sample span { flex: 1; padding-left: 10px; overflow: hidden; }
+.sample b { width: 52px; justify-content: center; background: var(--c); font-size: 20px; }
+.fontlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; margin-top: 12px; }
+.fontlist button { height: 56px; display: grid; place-items: center; background: #fff; border: 1px solid #cfcbbf; border-radius: 8px; overflow: hidden; }
+.fontlist button:hover { border-color: #7d796d; }
+.fontlist button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: #eef7e8; }
+.fontlist i { width: 130px; height: 31.2px; background: url(fonts.png) 0 calc(var(--i) * -31.2px) / 130px auto no-repeat; }
+.fontlist .base { font-family: Gaegu, sans-serif; font-weight: 700; font-size: 20px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 70; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 24px); background: #23221f; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 14.5px; box-shadow: 0 8px 30px #0008; }
 .toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; padding: 4px; }
