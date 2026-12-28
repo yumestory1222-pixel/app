@@ -259,9 +259,10 @@ $('book').addEventListener('pointerdown', (e) => {
 function startDrag(x, y) {
   if (!press?.el) return;
   const r = press.el.getBoundingClientRect();
-  const ghost = press.el.cloneNode(true);
-  ghost.classList.add('ghost-stk');
-  ghost.style.cssText = `--r:0; width:${r.width}px; height:${r.height}px; right:auto`;
+  const ghost = document.createElement('div');   // 면마다 글자·꼬리 크기가 달라 원래 면의 class를 물려줌
+  ghost.className = `ghost-stk ${press.el.closest('.right') ? 'right' : 'left'}`;
+  ghost.style.cssText = `width:${r.width}px; height:${r.height}px`;
+  ghost.append(press.el.cloneNode(true));
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');

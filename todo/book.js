@@ -1,18 +1,16 @@
-// 다이어리 한 면을 HTML로 그림. 왼쪽: 월·화·수 / 오른쪽: 목·금·토(아래에 일요일과 Todo 스택)
+// 다이어리 한 면을 HTML로 그림. 왼쪽: 월·화·수 / 오른쪽: 목·금·토/일(위아래 절반씩)·Todo 스택
 import { addDays, dayText, durText, fromKey, hourText, toHM, weekday, weekNo, DAY_EN, MONTH_EN, WEEK } from './dates.js';
 import * as store from './store.js';
 
 export const REPEAT = { daily: '매일', weekdays: '평일마다', weekly: '매주' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const MIN_ROWS = 14, SAT_ROWS = 4, SUN_ROWS = 3, FIRST_HOUR = 8, LAST_HOUR = 20;
+const MIN_ROWS = 15, FIRST_HOUR = 8, LAST_HOUR = 20;
 
-const span = (date, min) => Math.max(min, ...store.day(date).map((t) => t.row + 1));
-const satRows = (week) => span(addDays(week, 5), SAT_ROWS);
-const sunRows = (week) => span(addDays(week, 6), SUN_ROWS);
-/** 이 주를 다 그리는 데 필요한 줄 수 (양쪽 면이 같은 높이가 되도록) */
+const span = (date) => Math.max(0, ...store.day(date).map((t) => t.row + 1));
+/** 이 주를 다 그리는 데 필요한 줄 수. 토·일이 똑같이 나뉘도록(가운데 한 줄은 일요일 제목) 늘 홀수 */
 export function rowsFor(week) {
-  const weekdays = [0, 1, 2, 3, 4].map((i) => span(addDays(week, i), MIN_ROWS));
-  return Math.max(...weekdays, satRows(week) + sunRows(week) + 2 + Math.max(store.stack().length, 1));
+  const [weekdays, weekend] = [[0, 1, 2, 3, 4], [5, 6]].map((l) => Math.max(...l.map((i) => span(addDays(week, i)))));
+  return Math.max(MIN_ROWS, weekdays, weekend * 2 + 1, store.stack().length) | 1;
 }
 
 export function sticker(t, row) {
@@ -39,11 +37,11 @@ export function page(side, week, rows, today, target) {
   let cols;
   if (side === 'left') cols = [0, 1, 2].map((i) => col(i)).join('');
   else {
-    const sat = satRows(week), sun = sunRows(week), list = store.stack();
-    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, sat)}${col(6, sun, 'inline')}
-      <section class="daycol inline todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <b>${list.length || ''}</b></h2>
-      <div class="slots" data-stack style="--n:${rows - sat - sun - 2}">${list.map((t, i) => sticker(t, i)).join('')}
-      ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section></div>`;
+    const each = (rows - 1) / 2, list = store.stack();
+    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>
+      <section class="daycol todo" aria-label="Todo 스택, ${list.length}개"><h2>TODO <b>${list.length || ''}</b></h2>
+      <div class="slots" data-stack style="--n:${rows}">${list.map((t, i) => sticker(t, i)).join('')}
+      ${list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
   }
   const foot = side === 'left'
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
