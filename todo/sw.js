@@ -1,5 +1,5 @@
 // 네트워크 우선: 온라인이면 항상 최신 파일, 오프라인일 때만 저장된 파일을 사용합니다.
-const VERSION = 'todo-stack-v3';
+const VERSION = 'todo-stack-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'dates.js', 'parse.js', 'book.js', 'store.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION)

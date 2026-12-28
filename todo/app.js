@@ -71,7 +71,7 @@ function goTo(wk, sd) {
   const opt = { duration: single.matches ? 480 : FLIP_MS, easing: 'cubic-bezier(.45, .05, .3, 1)', fill: 'forwards' };
   leaf.querySelectorAll('.shade').forEach((s) => s.animate({ opacity: [0, .22, 0] }, opt));
   const anim = leaf.animate({ transform: frames.map((d) => `rotateY(${d}deg)`) }, opt);
-  const end = () => { if (!flipping) return; flipping = false; leaf.remove(); render(); if (drag?.on) dragMove(); };
+  const end = () => { if (!flipping) return; flipping = false; leaf.remove(); render(); if (drag) { dragMove(); if (drag.released) endDrag(true); } };
   anim.onfinish = end;
   setTimeout(end, opt.duration + 300);           // 화면이 가려져 애니메이션이 멈춰도 끝나도록
 }
@@ -251,7 +251,7 @@ $('book').addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.stk');
   press = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', el, pointer: e.pointerId, timer: 0 };
   if (el && press.touch) {
-    press.timer = setTimeout(() => startDrag(press.x, press.y), 280);
+    press.timer = setTimeout(() => startDrag(press.x, press.y), 230);
     // 끄는 동안 화면이 스크롤되지 않게. 책장이 넘어가 원래 스티커가 사라져도 이 요소로 계속 전달됨
     e.target.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });
   }
@@ -266,18 +266,30 @@ function startDrag(x, y) {
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');
-  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, x, y, on: true, drop: null, edge: 0, edgeTimer: 0 };
+  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false };
   if (press.touch) navigator.vibrate?.(12);
   dragMove();
   requestAnimationFrame(autoScroll);
+}
+/** 스티커 한가운데에서 가장 가까운 칸과 줄. 제목·여백·책 바깥 근처에 대충 놓아도 붙고, 책에서 멀리 놓으면 취소 */
+const REACH = 90;
+function nearest(x, y) {
+  let best = null;
+  for (const slots of $('book').querySelectorAll(':scope > .page .slots')) {
+    const r = slots.getBoundingClientRect();
+    if (!r.width) continue;                      // 휴대폰에서 안 보이는 면
+    const gap = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (!best || gap < best.gap) best = { slots, gap };
+  }
+  return best && best.gap <= REACH ? { slots: best.slots, row: rowAt(best.slots, y) } : null;
 }
 function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
-  const slots = !flipping && document.elementFromPoint(drag.x, drag.y)?.closest('.slots');
-  if (slots) {
-    let row = rowAt(slots, drag.y);
+  const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
+  if (near) {
+    let { slots, row } = near;
     const isStack = 'stack' in slots.dataset;
     if (isStack) row = Math.min(row, store.stack().filter((t) => t.id !== drag.id).length);
     drag.drop = { date: isStack ? null : slots.dataset.date, row };
@@ -286,13 +298,14 @@ function dragMove() {
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
   const edge = drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
-  if (edge !== drag.edge) {
+  if (!edge) drag.edgeReady = true;              // 가장자리에 있던 스티커를 집자마자 넘어가지 않게
+  if (drag.edgeReady && edge !== drag.edge) {
     clearTimeout(drag.edgeTimer);
     drag.edge = edge;
     if (edge) armEdge();
   }
 }
-function armEdge() { drag.edgeTimer = setTimeout(() => { if (drag?.edge) { turn(drag.edge); armEdge(); } }, 650 + (flipping ? FLIP_MS : 0)); }
+function armEdge() { drag.edgeTimer = setTimeout(() => { if (drag?.edge) { turn(drag.edge); armEdge(); } }, 750 + (flipping ? FLIP_MS : 0)); }
 function autoScroll() {                          // 화면 위아래 끝에 닿으면 따라 움직임
   if (!drag) return;
   const v = drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
@@ -335,6 +348,7 @@ function endDrag(commit) {
 document.addEventListener('pointerup', (e) => {
   if (e.pointerId !== press?.pointer) return;
   const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  if (drag && flipping) { drag.released = true; press = null; return; }   // 넘어가는 중에 놓으면 다 넘어간 뒤 붙임
   const swipe = !drag && press.touch && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5;
   endDrag(true);
   if (swipe) { dragEnded = Date.now(); turn(dx < 0 ? 1 : -1); }
