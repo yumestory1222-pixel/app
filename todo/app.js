@@ -6,6 +6,7 @@ import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
+import { closeTrash, overTrash } from './trash.js';
 
 const $ = (id) => document.getElementById(id);
 const FLIP_MS = 750;
@@ -387,7 +388,7 @@ function startDrag(x, y) {
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');
-  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false };
+  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan') };
   if (press.touch) navigator.vibrate?.(12);
   dragMove();
   requestAnimationFrame(autoScroll);
@@ -415,7 +416,8 @@ function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
-  const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
+  drag.trash = overTrash(drag.x, drag.y);
+  const near = flipping || drag.trash ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
     const isStack = 'stack' in slots.dataset, { date, hold } = slots.dataset, star = slots.dataset.stack === 'pri';
@@ -425,7 +427,7 @@ function dragMove() {
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
-  const edge = drag.y < b.top ? 0 : drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
+  const edge = drag.trash || drag.y < b.top ? 0 : drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
   if (!edge) drag.edgeReady = true;              // 가장자리에 있던 스티커를 집자마자 넘어가지 않게
   if (drag.edgeReady && edge !== drag.edge) {
     clearTimeout(drag.edgeTimer);
@@ -436,7 +438,7 @@ function dragMove() {
 function armEdge() { drag.edgeTimer = setTimeout(() => { if (drag?.edge) { turn(drag.edge); armEdge(); } }, 750 + (flipping ? FLIP_MS : 0)); }
 function autoScroll() {                          // 화면 위아래 끝에 닿으면 따라 움직임
   if (!drag) return;
-  const v = drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
+  const v = drag.trash ? 0 : drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
   if (v) { scrollBy(0, v); dragMove(); }
   requestAnimationFrame(autoScroll);
 }
@@ -451,16 +453,26 @@ function endDrag(commit) {
   clearTimeout(press?.timer);
   press = null;
   if (!drag) return;
-  const { id, ghost, drop, edgeTimer } = drag;
+  const { id, ghost, drop, edgeTimer, trash, plan } = drag;
   clearTimeout(edgeTimer);
   drag = null;
   dragEnded = Date.now();
   const at = ghost.getBoundingClientRect();
   ghost.remove();
   document.body.classList.remove('drag');
+  closeTrash();
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   const ro = routineAt(id);
+  if (commit && trash) {
+    if (plan) return toast('반복되는 루틴의 예정 표시예요. 루틴 칸에서 끌어다 버리면 지울 수 있어요.');
+    return change(() => {
+      const it = ro ? ro.r : store.get(id);
+      if (!it) return '';
+      if (ro) store.removeRoutine(it.id); else store.remove(id);
+      return `“${short(it.title)}” ${ro ? '루틴을 ' : ''}삭제했어요`;
+    });
+  }
   if (ro) {                                      // 루틴을 끌어다 놓으면 그 날 할 스티커가 됨
     if (commit && drop?.date) change(() => {
       const t = store.fromRoutine(ro.r, drop.date, drop.wait ? null : drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot);

@@ -30,6 +30,6 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 .sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }
 /* 끌 때 글자가 선택되지 않게. 알림이 떠 있는 동안에는 맨 아래 스티커를 올려 볼 수 있게 */
 main, .toast { user-select: none; -webkit-user-select: none; }
-body:has(.toast:not([hidden])) { padding-bottom: 72px; }
+body.drag, body:has(.toast:not([hidden])) { padding-bottom: 72px; }
 /* 창이 작아도 저장 버튼이 늘 보이게 */
 #editDlg .dlgbtns { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 14px; background: #f7f5ee; border-top: 1px solid #d9d6cc; }

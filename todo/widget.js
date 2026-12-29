@@ -7,6 +7,7 @@ import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
+import { closeTrash, overTrash } from './trash.js';
 
 const $ = (id) => document.getElementById(id);
 let today = toKey(new Date());
@@ -144,7 +145,8 @@ function moveDrag() {
   document.querySelector('.dropline')?.remove();
   document.querySelector('.over')?.classList.remove('over');
   drag.drop = null;
-  if (x < -30 || x > innerWidth + 30) return;    // 창 밖으로 끌고 나가 놓으면 취소
+  drag.trash = overTrash(x, y);
+  if (drag.trash || x < -30 || x > innerWidth + 30) return;    // 창 밖으로 끌고 나가 놓으면 취소
   const gap = (n) => { const r = n.getBoundingClientRect(); return Math.max(r.top - mid, 0, mid - r.bottom); };
   const zone = [...document.querySelectorAll('[data-zone]')].reduce((a, b) => (gap(b) < gap(a) ? b : a));
   const others = [...zone.querySelectorAll('.stk')].filter((n) => n !== el);
@@ -158,7 +160,7 @@ function moveDrag() {
 }
 function autoScroll() {                          // 위아래 끝에 닿으면 따라 움직임
   if (!drag) return;
-  const v = drag.y < 40 ? -7 : drag.y > innerHeight - 40 ? 7 : 0;
+  const v = drag.trash ? 0 : drag.y < 40 ? -7 : drag.y > innerHeight - 40 ? 7 : 0;
   if (v) { scrollBy(0, v); moveDrag(); }
   requestAnimationFrame(autoScroll);
 }
@@ -166,15 +168,22 @@ function endDrag(commit) {
   clearTimeout(press?.timer);
   press = null;
   if (!drag) return;
-  const { el, ghost, drop } = drag;
+  const { el, ghost, drop, trash } = drag;
   drag = null;
   dragged = true;                                // 놓을 때 색 꼬리가 눌린 것으로 되지 않게
   setTimeout(() => { dragged = false; });
   ghost.remove();
   el.classList.remove('dragging');
   document.body.classList.remove('drag');
+  closeTrash();
   document.querySelector('.dropline')?.remove();
   document.querySelector('.over')?.classList.remove('over');
+  if (commit && trash) return change(() => {
+    const t = store.get(el.dataset.id);
+    if (!t) return '';
+    store.remove(t.id);
+    return `“${short(t.title)}” 삭제했어요`;
+  });
   if (!commit || !drop) return;
   const { zone, from, index } = drop, ordered = zone === 'pri' || zone === 'todo';
   if (zone === from && !ordered) return;
