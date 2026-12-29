@@ -36,6 +36,7 @@ const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
 function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
   if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
+  if ($('binDlg').open) renderBin();
   $('goToday').textContent = single.matches ? '오늘' : '이번 주';
   $('todoTop').hidden = !single.matches;
   $('todoTop').innerHTML = single.matches ? todoTop(week, panel, today) : '';
@@ -582,6 +583,37 @@ $('delRoutine').onclick = () => {
   const r = store.routine(editing);
   $('routineDlg').close();
   if (r) change(() => { store.removeRoutine(r.id); return `“${short(r.title)}” 루틴을 삭제했어요`; });
+};
+/* ---------- 휴지통 보기 ---------- */
+function binWhere({ kind, item: t }) {
+  if (kind === 'r') return `${store.FREQ[t.freq]} 루틴`;
+  return t.date ? `${dayName(t.date)}${t.wait ? ' 일정대기' : ''}${t.doneAt ? ', 끝낸 일' : ''}` : t.star ? '우선순위' : 'Todo 스택';
+}
+function renderBin() {
+  const list = store.binned();
+  $('binList').innerHTML = list.map((b) => {
+    const d = toKey(new Date(b.at)), when = d === today ? toHM(store.minOf(b.at)) : dayText(d, today).near || dayText(d, today).full;
+    return `<li><i style="--c:${hexOf(b.item.color)}"></i><div><b>${esc(b.item.title)}</b><small>${esc(binWhere(b))} · ${when}에 지움</small></div><button class="ghost" data-revive="${b.kind}:${b.item.id}" aria-label="${esc(b.item.title)} 되살리기">되살리기</button></li>`;
+  }).join('') || '<li class="muted">휴지통이 비어 있어요.</li>';
+  $('emptyBin').hidden = !list.length;
+}
+$('openBin').onclick = () => { $('binMsg').textContent = ''; renderBin(); $('binDlg').showModal(); };
+$('binList').onclick = (e) => {
+  const b = e.target.closest('[data-revive]');
+  if (!b) return;
+  const [kind, id] = b.dataset.revive.split(':');
+  let msg = '';
+  change(() => {
+    const it = store.revive(kind, id);
+    msg = it ? `“${short(it.title)}” ${binWhere({ kind, item: it })}에 되살렸어요` : '';
+    return msg;
+  });
+  $('binMsg').textContent = msg;
+  ($('binList').querySelector('button') || $('binDlg').querySelector('[data-close]')).focus();
+};
+$('emptyBin').onclick = () => {
+  $('binDlg').close();
+  change(() => { store.emptyBin(); return '휴지통을 비웠어요'; });
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 

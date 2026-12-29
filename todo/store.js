@@ -88,6 +88,17 @@ export function cleanRoutine(r) {
     dows: freq === 'weekly' ? dows : [], md: freq === 'yearly' ? md : null, time: int(r.time, 0, 1439),
   };
 }
+/** 휴지통: 최근에 지운 것부터 [{at: 지운 때, kind: 't' 할 일 | 'r' 루틴, item}] */
+export const BIN_MAX = 10;
+const binKey = (b) => `${b.kind}:${b.item.id}`;
+export function cleanBin(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).map((b) => {
+    const item = b?.kind === 'r' ? cleanRoutine(b.item) : b?.kind === 't' ? clean(b.item) : null;
+    return item && Number.isFinite(b.at) ? { at: b.at, kind: b.kind, item } : null;
+  }).filter(Boolean).sort((a, b) => b.at - a.at || (binKey(a) < binKey(b) ? -1 : 1))
+    .filter((b) => !seen.has(binKey(b)) && seen.add(binKey(b))).slice(0, BIN_MAX);
+}
 export function sanitize(data) {
   if (!data || !Array.isArray(data.tasks)) return null;
   const seen = new Set();
@@ -99,7 +110,7 @@ export function sanitize(data) {
   if (!quick.includes(color)) quick.splice(0, 7, color, ...quick.slice(0, 6));
   const ids = new Set();
   const routines = (Array.isArray(data.routines) ? data.routines : []).map(cleanRoutine).filter((r) => r && !ids.has(r.id) && ids.add(r.id));
-  return { tasks, routines, links: cleanLinks(data.links, null, 200), settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
+  return { tasks, routines, links: cleanLinks(data.links, null, 200), bin: cleanBin(data.bin), settings: { addTo: s.addTo === 'bottom' ? 'bottom' : 'top', color, quick, font: fontOf(s.font) ? s.font : '', size: int(s.size, SIZE.min, SIZE.max) ?? 100, paper: typeof s.paper === 'string' && Object.hasOwn(PAPERS, s.paper) ? s.paper : 'natural', leather: typeof s.leather === 'string' && Object.hasOwn(LEATHERS, s.leather) ? s.leather : 'green' } };
 }
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
@@ -209,7 +220,28 @@ export function edit(task, fields) {
     (task.wait ? hold : stick)(task, task.date);
   } else toStack(task, task.star ? Infinity : 0);
 }
-export function remove(id) { state.tasks = state.tasks.filter((t) => t.id !== id); }
+/** 기기마다 시계가 조금 달라도 방금 지운 것이 맨 앞에 오게 함 */
+const toBin = (kind, item) => { if (item) state.bin = cleanBin([{ at: Math.max(Date.now(), (state.bin[0]?.at ?? 0) + 1), kind, item: structuredClone(item) }, ...state.bin.filter((b) => binKey(b) !== `${kind}:${item.id}`)]); };
+export function remove(id) { toBin('t', get(id)); state.tasks = state.tasks.filter((t) => t.id !== id); }
+const lives = (b) => (b.kind === 'r' ? routine(b.item.id) : get(b.item.id));
+/** 휴지통에 보일 것. 다른 기기에서 되돌려 이미 살아 있는 것은 뺌 */
+export const binned = () => state.bin.filter((b) => !lives(b));
+/** 지우기 전 자리로 되살림. 그 줄이 찼으면 빈 줄, 스택이면 맨 위 */
+export function revive(kind, id) {
+  const b = state.bin.find((x) => x.kind === kind && x.item.id === id);
+  if (!b) return null;
+  state.bin = state.bin.filter((x) => x !== b);
+  if (lives(b)) return lives(b);
+  const { item } = b;
+  if (kind === 'r') state.routines.push(item);
+  else if (!item.date) toStack(item, 0);
+  else {
+    state.tasks.push(item);
+    if (item.row == null || state.tasks.some((t) => t !== item && t.date === item.date && t.wait === item.wait && t.row === item.row)) item.row = freeRow(state.tasks, item);
+  }
+  return item;
+}
+export function emptyBin() { state.bin = []; }
 
 export function nextDate(task, today) {
   let d = addDays(task.date > today ? task.date : today, 1);
@@ -228,7 +260,7 @@ export function saveRoutine(fields, id) {
   if (id) Object.assign(routine(id), r); else state.routines.push(r);
   return r;
 }
-export function removeRoutine(id) { state.routines = state.routines.filter((r) => r.id !== id); }
+export function removeRoutine(id) { toBin('r', routine(id)); state.routines = state.routines.filter((r) => r.id !== id); }
 
 const yearDay = (r, y) => { const k = `${y}-${r.md}`; return isKey(k) ? k : `${y}-02-28`; };   // 2월 29일은 평년에 28일
 const due = (r, date) => (r.freq === 'daily' ? true : r.freq === 'weekly' ? r.dows.includes(weekday(date)) : yearDay(r, date.slice(0, 4)) === date);

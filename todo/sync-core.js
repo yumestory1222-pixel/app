@@ -1,9 +1,11 @@
 // 기기 연동에서 합치는 규칙. 화면·네트워크와는 무관합니다.
-// 할 일과 루틴은 하나씩(t:번호, r:번호), 스택 순서(order), 단어 링크(links), 꾸미기(look)는 한 묶음으로 주고받습니다.
-import { cleanRoutine, cleanTask, sanitize } from './store.js';
+// 할 일과 루틴은 하나씩(t:번호, r:번호), 스택 순서(order), 단어 링크(links), 휴지통(bin), 꾸미기(look)는 한 묶음으로 주고받습니다.
+import { cleanBin, cleanRoutine, cleanTask, sanitize } from './store.js';
 
 const lookOf = (settings) => sanitize({ tasks: [], settings }).settings;
 const PLAIN = lookOf({});                        // 아무것도 안 바꾼 꾸미기
+
+const binMap = (bin) => Object.fromEntries(bin.map((b) => [`${b.kind}:${b.item.id}`, b]));
 
 /** 상태 → Map(이름 → 값) */
 export function itemsOf(state) {
@@ -13,6 +15,7 @@ export function itemsOf(state) {
   const order = [...state.tasks.filter((t) => !t.date), ...state.routines].map((x) => x.id);
   if (order.length) m.set('order', order);
   if (state.links.length) m.set('links', Object.fromEntries(state.links.map((l) => [l.word, l.url])));
+  m.set('bin', binMap(state.bin));
   m.set('look', state.settings);
   return m;
 }
@@ -26,6 +29,7 @@ export function stateOf(items) {
     tasks: [...tasks.filter((t) => !t.date).sort(byOrder), ...tasks.filter((t) => t.date).sort((a, b) => (a.id < b.id ? -1 : 1))],
     routines: pick('r:').sort(byOrder),
     links: Object.entries(items.get('links') || {}).map(([word, url]) => ({ word, url })),
+    bin: cleanBin(Object.values(items.get('bin') || {})),
     settings: items.get('look') || PLAIN,
   };
 }
@@ -35,6 +39,7 @@ export function cleanItem(key, json) {
   try { v = JSON.parse(json); } catch { return undefined; }
   if (key === 'order') return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : undefined;
   if (key === 'links') return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
+  if (key === 'bin') return v && typeof v === 'object' ? binMap(cleanBin(Object.values(v))) : undefined;
   if (key === 'look') return v && typeof v === 'object' ? lookOf(v) : undefined;
   const c = key.startsWith('t:') ? cleanTask(v) : key.startsWith('r:') ? cleanRoutine(v) : null;
   return c && key.slice(2) === c.id ? c : undefined;
@@ -49,7 +54,7 @@ export function merge(key, base, mine, theirs) {
   if (!mine || !theirs) return mine || theirs;                 // 한쪽은 지우고 한쪽은 고쳤으면 남김
   if (key === 'order') return [...(base ? mine : theirs), ...(base ? theirs : mine).filter((id) => !(base ? mine : theirs).includes(id) && !base?.includes(id))];
   if (!base && key === 'look') base = Object.fromEntries(Object.keys(PLAIN).map((k) => [k, same(theirs[k], PLAIN[k]) ? PLAIN[k] : mine[k]]));   // 처음 맞출 때: 기본값보다 직접 바꾼 것이, 둘 다 바꿨으면 먼저 연동한 것이 이김
-  if (!base) return key === 'links' ? { ...mine, ...theirs } : theirs;
+  if (!base) return key === 'links' || key === 'bin' ? { ...mine, ...theirs } : theirs;
   const out = {}, moved = PLACE.some((k) => !same(mine[k], base[k]));
   for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
     const local = key.startsWith('t:') && PLACE.includes(k) ? moved : !same(mine[k], base[k]);
