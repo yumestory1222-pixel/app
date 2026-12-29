@@ -36,6 +36,7 @@ const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
 function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
   if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
+  if ($('binDlg').open) renderBin();
   $('goToday').textContent = single.matches ? '오늘' : '이번 주';
   $('todoTop').hidden = !single.matches;
   $('todoTop').innerHTML = single.matches ? todoTop(week, panel, today) : '';
@@ -122,7 +123,7 @@ function slide(from) {
     el.animate([{ transform: `translate(${o.x - r.x}px, ${o.y - r.y}px)`, zIndex: 9 }, { transform: 'none', zIndex: 9 }], { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)' });
   }
 }
-/** 바꾸기 전 상태를 남기고 실행. fn이 돌려준 글이 알림이 됨 */
+/** 바꾸고 저장. fn이 글을 돌려주면 되돌리기 단추와 함께 알림. 알림은 삭제·휴지통·백업 불러오기에만 씀 */
 function change(fn, dropped) {
   const before = store.snapshot();
   const from = rects();
@@ -247,9 +248,7 @@ $('addForm').onsubmit = (e) => {
   target = null;
   change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
-    const t = store.add({ ...p, wait: !!at?.wait && here, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
-    const seen = !t.date || (single.matches ? t.date === day : monday(t.date) === week);
-    return seen ? '' : `${dayName(t.date)}에 붙였어요`;
+    store.add({ ...p, wait: !!at?.wait && here, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
   });
   renderChips();
 };
@@ -272,14 +271,7 @@ $('allColors').onclick = (e) => {
 $('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.addTo === 'top' ? 'bottom' : 'top'; store.save(); render(); };
 
 /* ---------- 스티커 동작 ---------- */
-function finish(t, date, min) {
-  const was = t.doneAt;
-  change(() => {
-    const next = store.complete(t, date, min, today);
-    if (was) return '';
-    return `“${short(t.title)}” ${date === today ? '' : `${dayName(date)} `}${hourText(min)}에 끝냈어요${next ? `. 다음은 ${dayName(next.date)}` : ''}`;
-  });
-}
+const finish = (t, date, min) => change(() => { store.complete(t, date, min, today); });
 /** 색 꼬리: 안 끝낸 일은 지금 시간을 적고, 끝낸 일이나 지난 날의 일은 시간을 고르게 함 */
 function tail(t) {
   if (!t.doneAt && !(t.date && t.date < today)) return finish(t, today, nowMin());
@@ -301,7 +293,7 @@ $('hourGrid').onclick = (e) => {
 $('reopen').onclick = () => {
   const t = store.get(editing);
   $('hourDlg').close();
-  if (t) change(() => { store.reopen(t); return '완료를 취소했어요'; });
+  if (t) change(() => { store.reopen(t); });
 };
 /** 루틴·미리보기 스티커의 id "r:루틴:날짜"를 풂 */
 function routineAt(id) {
@@ -316,14 +308,12 @@ function routineTail({ r, slot, task }, el) {
   change(() => {
     const t = store.fromRoutine(r, today, row, today, slot);
     store.complete(t, today, nowMin(), today);
-    return `“${short(r.title)}” ${hourText(nowMin())}에 끝냈어요`;
   });
 }
 function rollover() {
   change(() => {
     const list = store.overdue(today);
     list.forEach((t) => { t.time = null; (t.wait ? store.hold : store.stick)(t, today); });      // 지난 시각은 뜻이 없어 지움
-    return `${list.length}장을 오늘로 옮겨 붙였어요`;
   });
   goTo(today);
 }
@@ -477,13 +467,11 @@ function endDrag(commit) {
     if (commit && drop?.date) change(() => {
       const t = store.fromRoutine(ro.r, drop.date, drop.wait ? null : drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot);
       if (drop.wait) store.hold(t, drop.date, drop.row);
-      return `“${short(ro.r.title)}” ${dayName(drop.date)} ${drop.wait ? '일정대기 칸에 두었어요' : '일정에 붙였어요'}`;
     });
     return;
   }
   const t = store.get(id);
   if (!commit || !drop || !t || (drop.date && drop.date === t.date && drop.wait === t.wait && drop.row === t.row)) return;
-  const undone = t.doneAt && (!drop.date || drop.wait);
   change(() => {
     if (drop.wait) store.hold(t, drop.date, drop.row);
     else if (!drop.date) store.toStack(t, drop.row, drop.star);
@@ -492,7 +480,6 @@ function endDrag(commit) {
       store.stick(t, drop.date, drop.row);
       if (moved && t.doneAt) t.doneAt = store.stamp(drop.date, store.minOf(t.doneAt));
     }
-    return undone ? `다시 할 일로 ${drop.wait ? '일정대기 칸에 두었어요' : 'Todo 스택에 쌓았어요'}` : '';
   }, { id, at });
 }
 document.addEventListener('pointerup', (e) => {
@@ -507,7 +494,7 @@ document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.p
 $('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
 /* ---------- 수정 창 (크롬 위젯과 같이 씀) ---------- */
-const openEdit = editor({ change, dayName });
+const openEdit = editor(change);
 /* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
 let wordWas = null;                              // 고치는 중인 단어
 const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));
@@ -582,6 +569,37 @@ $('delRoutine').onclick = () => {
   const r = store.routine(editing);
   $('routineDlg').close();
   if (r) change(() => { store.removeRoutine(r.id); return `“${short(r.title)}” 루틴을 삭제했어요`; });
+};
+/* ---------- 휴지통 보기 ---------- */
+function binWhere({ kind, item: t }) {
+  if (kind === 'r') return `${store.FREQ[t.freq]} 루틴`;
+  return t.date ? `${dayName(t.date)}${t.wait ? ' 일정대기' : ''}${t.doneAt ? ', 끝낸 일' : ''}` : t.star ? '우선순위' : 'Todo 스택';
+}
+function renderBin() {
+  const list = store.binned();
+  $('binList').innerHTML = list.map((b) => {
+    const d = toKey(new Date(b.at)), when = d === today ? toHM(store.minOf(b.at)) : dayText(d, today).near || dayText(d, today).full;
+    return `<li><i style="--c:${hexOf(b.item.color)}"></i><div><b>${esc(b.item.title)}</b><small>${esc(binWhere(b))} · ${when}에 지움</small></div><button class="ghost" data-revive="${b.kind}:${b.item.id}" aria-label="${esc(b.item.title)} 되살리기">되살리기</button></li>`;
+  }).join('') || '<li class="muted">휴지통이 비어 있어요.</li>';
+  $('emptyBin').hidden = !list.length;
+}
+$('openBin').onclick = () => { $('binMsg').textContent = ''; renderBin(); $('binDlg').showModal(); };
+$('binList').onclick = (e) => {
+  const b = e.target.closest('[data-revive]');
+  if (!b) return;
+  const [kind, id] = b.dataset.revive.split(':');
+  let msg = '';
+  change(() => {
+    const it = store.revive(kind, id);
+    msg = it ? `“${short(it.title)}” ${binWhere({ kind, item: it })}에 되살렸어요` : '';
+    return msg;
+  });
+  $('binMsg').textContent = msg;
+  ($('binList').querySelector('button') || $('binDlg').querySelector('[data-close]')).focus();
+};
+$('emptyBin').onclick = () => {
+  $('binDlg').close();
+  change(() => { store.emptyBin(); return '휴지통을 비웠어요'; });
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 

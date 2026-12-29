@@ -189,7 +189,18 @@ button.chip:hover { background: #fff; }
 .trash svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .trash .lid { transform-origin: 20px 7px; transition: transform .12s; }
 body.drag .trash { display: flex; }
-@media (min-width: 761px) { .trash { bottom: auto; top: 12px; } }
+/* 휴지통과 알림은 같은 자리. 넓은 화면은 책 오른쪽 위 빈 줄(스크롤하면 화면 맨 위), 휴대폰과 위젯은 아래 가운데 */
+@media (min-width: 761px) { .book-app :is(.trash, .toast) { left: calc(50% + min(100vw, 1480px) * .26); bottom: auto; top: max(12px, 64px - var(--sy, 0px)); } .book-app .toast { max-width: calc(min(100vw, 1480px) * .48 - 40px); } }
+.binlist { list-style: none; margin: 10px 0 0; padding: 0; }
+.binlist li { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 5px 0; border-top: 1px solid #e2ded1; }
+.binlist i { width: 14px; height: 34px; border-radius: 3px; background: var(--c); flex: none; }
+.binlist div { flex: 1; min-width: 0; }
+.binlist b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binlist small { color: #6a675f; font-size: 12.5px; }
+.binlist .ghost { padding: 7px 10px; font-size: 14px; }
+#openBin svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: none), (max-width: 1000px) { #openBin svg { display: block; } #openBin .desktop { display: none; } }   /* 좁으면 그림만 */
+@media (min-width: 761px) and (max-width: 1000px) { .weeknav { gap: 4px; } .weeknav .deskbtn { padding: 0 9px; } }
 body.drag .toast { visibility: hidden; }
 .trashing .trash { background: var(--red); border: 2px solid var(--red); color: #fff; transform: translateX(-50%) scale(1.12); }
 .trashing .trash .lid { transform: rotate(18deg); }
@@ -272,7 +283,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
 .fontlist .base { font-family: var(--sans); font-weight: 500; font-size: 17px; }
 .fontlist .base.gaegu { font-family: Gaegu, sans-serif; font-weight: 700; font-size: 20px; }
 
-.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); z-index: 70; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 24px); background: #23221f; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 14.5px; box-shadow: 0 8px 30px #0008; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); z-index: 70; display: flex; gap: 14px; align-items: center; width: max-content; max-width: calc(100vw - 24px); background: #23221f; color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 14.5px; box-shadow: 0 8px 30px #0008; }
 .toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; padding: 4px; }
 
 /* 넓은 화면: 오른쪽 면은 Todo까지 네 칸 */
@@ -309,7 +320,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .swatches { gap: 0; }
   .chips { flex: 1 0 100%; order: 3; min-height: 28px; }
   .under #addTo { margin-left: auto; }
-  .stage { overflow: clip; overflow-clip-margin: 20px; }
+  .stage { overflow: clip; overflow-clip-margin: 8px; }   /* 화면 여백만큼만. 더 크면 스티커가 움직일 때 화면 폭이 늘어남 */
   .book { grid-template-columns: minmax(0, 1fr); border-radius: 13px; }
   .book::before { inset: 3.5px; border-width: 1px; border-radius: 9px; }
   .book::after { left: auto; right: 24px; width: 11px; height: 50px; }
@@ -336,8 +347,8 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .todotop .pri h3 { height: 28px; padding: 0 0 5px 6px; }
   .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
 }
-/* 아주 좁은 휴대폰: 버튼 여섯 개가 한 줄에 들어가게 */
+/* 아주 좁은 휴대폰: 버튼 일곱 개가 한 줄에 들어가게 */
 @media (max-width: 360px) {
-  .weeknav { gap: 4px; }
-  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 7px; }
+  .weeknav { gap: 3px; }
+  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 5px; font-size: 13.5px; }
 }

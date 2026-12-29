@@ -41,7 +41,7 @@ const HTML = `
   </dialog>`;
 
 /** 창을 화면에 넣고, 스티커를 받아 여는 함수를 돌려줌. change(fn): 바꾸고 저장한 뒤 fn이 돌려준 말을 알림 */
-export function editor({ change, dayName }) {
+export function editor(change) {
   document.body.insertAdjacentHTML('beforeend', HTML);
   const dlg = $('editDlg'), f = $('editForm').elements;
   let id = null, color = '';
@@ -66,13 +66,12 @@ export function editor({ change, dayName }) {
     if (f.url.value.trim() && !url) { e.preventDefault(); $('linkMsg').textContent = '주소를 확인해 주세요. 예: naver.com'; return f.url.focus(); }
     if (!f.title.value.trim()) return;
     change(() => {
-      const t = store.get(id), was = t?.date;
-      if (!t) return '';                         // 그 사이 다른 곳에서 지운 스티커
+      const t = store.get(id);
+      if (!t) return;                            // 그 사이 다른 곳에서 지운 스티커
       store.edit(t, {
         title: f.title.value, color, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
         repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links, url, star: f.star.checked,
       });
-      return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
     });
   };
   $('delTask').onclick = () => {
