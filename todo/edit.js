@@ -1,0 +1,100 @@
+// 스티커 수정 창. 다이어리와 크롬 위젯이 같은 창을 씀
+import { fromHM, toHM } from './dates.js';
+import { esc } from './book.js';
+import { hexOf, PALETTE } from './colors.js';
+import * as store from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
+export const ALL = [...PALETTE.keys()];
+export const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
+
+const HTML = `
+  <dialog id="editDlg" aria-labelledby="editTitle">
+    <form id="editForm" method="dialog" autocomplete="off">
+      <h2 id="editTitle">스티커 수정</h2>
+      <label>할 일<input name="title" required maxlength="300"></label>
+      <div class="links bare">
+        <label>링크<input name="url" maxlength="2000" inputmode="url" placeholder="주소 붙여넣기 (예: naver.com)"></label>
+        <p id="linkMsg" class="err" role="alert"></p>
+        <ul id="linkList"></ul>
+      </div>
+      <div class="swatches grid" id="editColors" role="group" aria-label="스티커 색"></div>
+      <div class="two">
+        <label>날짜<input name="date" type="date"></label>
+        <label>예정 시각<input name="time" type="time"></label>
+      </div>
+      <div class="two">
+        <label>걸리는 시간(분)<input name="dur" type="number" inputmode="numeric" min="1" max="1440"></label>
+        <label>반복<select name="repeat"><option value="">없음</option><option value="daily">매일</option><option value="weekdays">평일</option><option value="weekly">매주</option></select></label>
+      </div>
+      <label>태그<input name="tag" maxlength="20" placeholder="업무"></label>
+      <label>메모<textarea name="note" rows="3" maxlength="5000"></textarea></label>
+      <label class="check"><input name="star" type="checkbox">중요한 일 (스택에서는 우선순위 칸)</label>
+      <p class="muted">날짜를 비우면 Todo 스택으로 돌아가요. 시각, 반복, 완료 표시는 지워져요.</p>
+      <div class="dlgbtns">
+        <button type="button" id="delTask" class="danger">삭제</button>
+        <button type="button" class="ghost" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>`;
+
+/** 창을 화면에 넣고, 스티커를 받아 여는 함수를 돌려줌. change(fn): 바꾸고 저장한 뒤 fn이 돌려준 말을 알림 */
+export function editor({ change, dayName }) {
+  document.body.insertAdjacentHTML('beforeend', HTML);
+  const dlg = $('editDlg'), f = $('editForm').elements;
+  let id = null, color = '';
+  let links = [];                                // 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만
+  const renderColors = () => { $('editColors').innerHTML = swatches(ALL, color); };
+  const renderLinks = () => {
+    $('linkList').innerHTML = links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${f.title.value.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
+  };
+  f.title.addEventListener('input', renderLinks);
+  f.url.addEventListener('input', () => { $('linkMsg').textContent = ''; });
+  $('linkList').onclick = (e) => {
+    const b = e.target.closest('[data-unlink]');
+    if (b) { links.splice(+b.dataset.unlink, 1); renderLinks(); f.url.focus(); }
+  };
+  $('editColors').onclick = (e) => {
+    const b = e.target.closest('[data-color]');
+    if (b) { color = b.dataset.color; renderColors(); $('editColors').querySelector(`[data-color=${color}]`).focus(); }
+  };
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  $('editForm').onsubmit = (e) => {
+    const url = store.urlOf(f.url.value);
+    if (f.url.value.trim() && !url) { e.preventDefault(); $('linkMsg').textContent = '주소를 확인해 주세요. 예: naver.com'; return f.url.focus(); }
+    if (!f.title.value.trim()) return;
+    change(() => {
+      const t = store.get(id), was = t?.date;
+      if (!t) return '';                         // 그 사이 다른 곳에서 지운 스티커
+      store.edit(t, {
+        title: f.title.value, color, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
+        repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links, url, star: f.star.checked,
+      });
+      return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
+    });
+  };
+  $('delTask').onclick = () => {
+    dlg.close();
+    if (store.get(id)) change(() => { const t = store.get(id); if (!t) return ''; store.remove(id); return `“${short(t.title)}” 삭제했어요`; });
+  };
+  return (t) => {
+    ({ id, color } = t);
+    links = [...t.links];
+    f.title.value = t.title;
+    f.date.value = t.date || '';
+    f.time.value = t.time != null ? toHM(t.time) : '';
+    f.dur.value = t.dur || '';
+    f.repeat.value = t.repeat;
+    f.tag.value = t.tag;
+    f.note.value = t.note;
+    f.star.checked = t.star;
+    f.url.value = t.url || '';
+    $('linkMsg').textContent = '';
+    renderColors();
+    renderLinks();
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  };
+}

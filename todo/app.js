@@ -1,10 +1,12 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
+import { ALL, editor, swatches } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
+import { closeTrash, overTrash } from './trash.js';
 
 const $ = (id) => document.getElementById(id);
 const FLIP_MS = 750;
@@ -47,8 +49,6 @@ function render() {
   $('writer').style.setProperty('--c', hexOf(color));
   $('swatches').innerHTML = `${swatches(quick, color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
-const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
-const ALL = [...PALETTE.keys()];
 
 /* ---------- 책장 넘기기 ---------- */
 /** date가 있는 곳을 펼침. 넓은 화면은 그 주, 휴대폰은 그 날 */
@@ -388,7 +388,7 @@ function startDrag(x, y) {
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');
-  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false };
+  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan') };
   if (press.touch) navigator.vibrate?.(12);
   dragMove();
   requestAnimationFrame(autoScroll);
@@ -416,7 +416,8 @@ function dragMove() {
   drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(-1.5deg)`;
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   drag.drop = null;
-  const near = flipping ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
+  drag.trash = overTrash(drag.x, drag.y);
+  const near = flipping || drag.trash ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && 'stack' in near.slots.dataset)) {
     let { slots, row, cols } = near;
     const isStack = 'stack' in slots.dataset, { date, hold } = slots.dataset, star = slots.dataset.stack === 'pri';
@@ -426,7 +427,7 @@ function dragMove() {
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
-  const edge = drag.y < b.top ? 0 : drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
+  const edge = drag.trash || drag.y < b.top ? 0 : drag.x < b.left + m ? -1 : drag.x > b.right - m ? 1 : 0;
   if (!edge) drag.edgeReady = true;              // 가장자리에 있던 스티커를 집자마자 넘어가지 않게
   if (drag.edgeReady && edge !== drag.edge) {
     clearTimeout(drag.edgeTimer);
@@ -437,7 +438,7 @@ function dragMove() {
 function armEdge() { drag.edgeTimer = setTimeout(() => { if (drag?.edge) { turn(drag.edge); armEdge(); } }, 750 + (flipping ? FLIP_MS : 0)); }
 function autoScroll() {                          // 화면 위아래 끝에 닿으면 따라 움직임
   if (!drag) return;
-  const v = drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
+  const v = drag.trash ? 0 : drag.y < 60 ? -9 : drag.y > innerHeight - 60 ? 9 : 0;
   if (v) { scrollBy(0, v); dragMove(); }
   requestAnimationFrame(autoScroll);
 }
@@ -452,16 +453,26 @@ function endDrag(commit) {
   clearTimeout(press?.timer);
   press = null;
   if (!drag) return;
-  const { id, ghost, drop, edgeTimer } = drag;
+  const { id, ghost, drop, edgeTimer, trash, plan } = drag;
   clearTimeout(edgeTimer);
   drag = null;
   dragEnded = Date.now();
   const at = ghost.getBoundingClientRect();
   ghost.remove();
   document.body.classList.remove('drag');
+  closeTrash();
   document.querySelectorAll('.dropmark').forEach((n) => n.remove());
   document.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   const ro = routineAt(id);
+  if (commit && trash) {
+    if (plan) return toast('반복되는 루틴의 예정 표시예요. 루틴 칸에서 끌어다 버리면 지울 수 있어요.');
+    return change(() => {
+      const it = ro ? ro.r : store.get(id);
+      if (!it) return '';
+      if (ro) store.removeRoutine(it.id); else store.remove(id);
+      return `“${short(it.title)}” ${ro ? '루틴을 ' : ''}삭제했어요`;
+    });
+  }
   if (ro) {                                      // 루틴을 끌어다 놓으면 그 날 할 스티커가 됨
     if (commit && drop?.date) change(() => {
       const t = store.fromRoutine(ro.r, drop.date, drop.wait ? null : drop.row, today, ro.r.freq === 'daily' || ro.task ? '' : ro.slot);
@@ -495,61 +506,8 @@ document.addEventListener('pointerup', (e) => {
 document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.pointer) endDrag(false); });
 $('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
-/* ---------- 수정 창 ---------- */
-function openEdit(t) {
-  editing = t.id;
-  editColor = t.color;
-  $('editColors').innerHTML = swatches(ALL, editColor);
-  const f = $('editForm').elements;
-  f.title.value = t.title;
-  f.date.value = t.date || '';
-  f.time.value = t.time != null ? toHM(t.time) : '';
-  f.dur.value = t.dur || '';
-  f.repeat.value = t.repeat;
-  f.tag.value = t.tag;
-  f.note.value = t.note;
-  f.star.checked = t.star;
-  editLinks = [...t.links];
-  f.url.value = t.url || '';
-  $('linkMsg').textContent = '';
-  renderLinks();
-  $('editDlg').showModal();
-}
-/* 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만 */
-let editLinks = [];
-function renderLinks() {
-  const title = $('editForm').elements.title.value;
-  $('linkList').innerHTML = editLinks.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${title.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
-}
-$('editForm').elements.title.addEventListener('input', renderLinks);
-$('editForm').elements.url.addEventListener('input', () => { $('linkMsg').textContent = ''; });
-$('linkList').onclick = (e) => {
-  const b = e.target.closest('[data-unlink]');
-  if (b) { editLinks.splice(+b.dataset.unlink, 1); renderLinks(); $('editForm').elements.url.focus(); }
-};
-$('editColors').onclick = (e) => {
-  const b = e.target.closest('[data-color]');
-  if (b) { editColor = b.dataset.color; $('editColors').innerHTML = swatches(ALL, editColor); $('editColors').querySelector(`[data-color=${editColor}]`).focus(); }
-};
-$('editForm').onsubmit = (e) => {
-  const t = store.get(editing), f = $('editForm').elements;
-  const url = store.urlOf(f.url.value);
-  if (f.url.value.trim() && !url) { e.preventDefault(); $('linkMsg').textContent = '주소를 확인해 주세요. 예: naver.com'; return f.url.focus(); }
-  if (!t || !f.title.value.trim()) return;
-  const was = t.date;
-  change(() => {
-    store.edit(t, {
-      title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
-      repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, url, star: f.star.checked,
-    });
-    return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
-  });
-};
-$('delTask').onclick = () => {
-  const t = store.get(editing);
-  $('editDlg').close();
-  if (t) change(() => { store.remove(t.id); return `“${short(t.title)}” 삭제했어요`; });
-};
+/* ---------- 수정 창 (크롬 위젯과 같이 씀) ---------- */
+const openEdit = editor({ change, dayName });
 /* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
 let wordWas = null;                              // 고치는 중인 단어
 const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));

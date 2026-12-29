@@ -184,6 +184,16 @@ button.chip:hover { background: #fff; }
 .ghost-stk { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; box-shadow: 0 10px 22px #0006; }
 .ghost-stk .stk { top: 0; right: 0; height: 100%; }
 .ghost-stk .txt { background: #fffffc; }
+/* 휴지통: 끄는 동안만 보임. 넓은 스티커에 가리지 않게 스티커보다 위에 둠 */
+.trash { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 65; display: none; align-items: center; gap: 8px; padding: 10px 20px 10px 15px; border: 2px dashed #b9b5a8; border-radius: 26px; background: #fffffcf2; color: #55524b; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px #0004; pointer-events: none; transform: translateX(-50%); transition: transform .12s, background .12s, color .12s; }
+.trash svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trash .lid { transform-origin: 20px 7px; transition: transform .12s; }
+body.drag .trash { display: flex; }
+@media (min-width: 761px) { .trash { bottom: auto; top: 12px; } }
+body.drag .toast { visibility: hidden; }
+.trashing .trash { background: var(--red); border: 2px solid var(--red); color: #fff; transform: translateX(-50%) scale(1.12); }
+.trashing .trash .lid { transform: rotate(18deg); }
+.trashing .ghost-stk, .trashing .held { opacity: .45; }
 body.drag { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 
 /* 넘어가는 장 */
