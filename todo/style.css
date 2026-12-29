@@ -320,7 +320,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .swatches { gap: 0; }
   .chips { flex: 1 0 100%; order: 3; min-height: 28px; }
   .under #addTo { margin-left: auto; }
-  .stage { overflow: clip; overflow-clip-margin: 20px; }
+  .stage { overflow: clip; overflow-clip-margin: 8px; }   /* 화면 여백만큼만. 더 크면 스티커가 움직일 때 화면 폭이 늘어남 */
   .book { grid-template-columns: minmax(0, 1fr); border-radius: 13px; }
   .book::before { inset: 3.5px; border-width: 1px; border-radius: 9px; }
   .book::after { left: auto; right: 24px; width: 11px; height: 50px; }

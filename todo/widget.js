@@ -1,5 +1,5 @@
 // 크롬 위젯: 할 일을 바로 적고 끝내는 작은 창. 다이어리와 같은 저장소(localStorage)를 써서 서로 바로 반영됨
-import { dayText, durText, hourText, toHM, toKey, WEEK, weekday } from './dates.js';
+import { dayText, durText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { editor } from './edit.js';
@@ -53,7 +53,8 @@ function change(fn) {
   render();
   undoSnap = ok && msg ? before : null;
   if (!ok) toast('저장하지 못했어요. 크롬에서 이 사이트의 데이터 저장을 허용해 주세요.');
-  else if (msg) toast(msg, true);
+  else if (msg) toast(msg, true);              // 삭제했을 때만
+  else $('toast').hidden = true;
 }
 $('undo').onclick = () => {
   if (undoSnap) { const look = store.state.settings; store.restore(undoSnap); store.state.settings = look; undoSnap = null; store.save(); render(); }
@@ -94,7 +95,6 @@ $('addForm').onsubmit = (e) => {
   change(() => {
     const t = store.add({ ...p, title: p.title || raw, color: store.state.settings.color });
     fresh = t.id;
-    return `“${short(t.title)}” ${t.date ? `${nameOf(t.date)}에 붙였어요` : t.star ? '우선순위 칸에 쌓았어요' : 'Todo 스택에 쌓았어요'}`;
   });
   $('q').value = '';
   skip = new Set();
@@ -102,7 +102,7 @@ $('addForm').onsubmit = (e) => {
   renderChips();
   $('q').focus();
 };
-const openEdit = editor({ change, dayName: (date) => (date ? nameOf(date) : 'Todo 스택') });
+const openEdit = editor(change);
 $('list').onclick = (e) => {
   if (dragged) return;
   const link = e.target.closest('.lnk');
@@ -112,9 +112,7 @@ $('list').onclick = (e) => {
   if (e.target.closest('.txt')) return openEdit(store.get(id));
   change(() => {
     const t = store.get(id);
-    if (!t || t.doneAt) return '';
-    store.complete(t, today, nowMin(), today);
-    return `“${short(t.title)}” ${hourText(nowMin())}에 끝냈어요`;
+    if (t && !t.doneAt) store.complete(t, today, nowMin(), today);
   });
 };
 
@@ -189,11 +187,10 @@ function endDrag(commit) {
   if (zone === from && !ordered) return;
   change(() => {
     const t = store.get(el.dataset.id);
-    if (!t || t.doneAt) return '';
+    if (!t || t.doneAt) return;
     if (ordered) store.toStack(t, index, zone === 'pri');
     else if (zone === 'day') store.stick(t, today);
     else store.hold(t, today);
-    return zone === from ? '' : `“${short(t.title)}” ${{ pri: '우선순위 칸으로', todo: 'TODO로', day: '오늘로', wait: '오늘 일정대기 칸으로' }[zone]} 옮겼어요`;
   });
 }
 document.addEventListener('pointermove', (e) => {
