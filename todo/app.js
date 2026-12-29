@@ -1,6 +1,7 @@
 import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
+import { ALL, editor, swatches } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -47,8 +48,6 @@ function render() {
   $('writer').style.setProperty('--c', hexOf(color));
   $('swatches').innerHTML = `${swatches(quick, color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
-const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
-const ALL = [...PALETTE.keys()];
 
 /* ---------- 책장 넘기기 ---------- */
 /** date가 있는 곳을 펼침. 넓은 화면은 그 주, 휴대폰은 그 날 */
@@ -495,61 +494,8 @@ document.addEventListener('pointerup', (e) => {
 document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.pointer) endDrag(false); });
 $('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
-/* ---------- 수정 창 ---------- */
-function openEdit(t) {
-  editing = t.id;
-  editColor = t.color;
-  $('editColors').innerHTML = swatches(ALL, editColor);
-  const f = $('editForm').elements;
-  f.title.value = t.title;
-  f.date.value = t.date || '';
-  f.time.value = t.time != null ? toHM(t.time) : '';
-  f.dur.value = t.dur || '';
-  f.repeat.value = t.repeat;
-  f.tag.value = t.tag;
-  f.note.value = t.note;
-  f.star.checked = t.star;
-  editLinks = [...t.links];
-  f.url.value = t.url || '';
-  $('linkMsg').textContent = '';
-  renderLinks();
-  $('editDlg').showModal();
-}
-/* 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만 */
-let editLinks = [];
-function renderLinks() {
-  const title = $('editForm').elements.title.value;
-  $('linkList').innerHTML = editLinks.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${title.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
-}
-$('editForm').elements.title.addEventListener('input', renderLinks);
-$('editForm').elements.url.addEventListener('input', () => { $('linkMsg').textContent = ''; });
-$('linkList').onclick = (e) => {
-  const b = e.target.closest('[data-unlink]');
-  if (b) { editLinks.splice(+b.dataset.unlink, 1); renderLinks(); $('editForm').elements.url.focus(); }
-};
-$('editColors').onclick = (e) => {
-  const b = e.target.closest('[data-color]');
-  if (b) { editColor = b.dataset.color; $('editColors').innerHTML = swatches(ALL, editColor); $('editColors').querySelector(`[data-color=${editColor}]`).focus(); }
-};
-$('editForm').onsubmit = (e) => {
-  const t = store.get(editing), f = $('editForm').elements;
-  const url = store.urlOf(f.url.value);
-  if (f.url.value.trim() && !url) { e.preventDefault(); $('linkMsg').textContent = '주소를 확인해 주세요. 예: naver.com'; return f.url.focus(); }
-  if (!t || !f.title.value.trim()) return;
-  const was = t.date;
-  change(() => {
-    store.edit(t, {
-      title: f.title.value, color: editColor, date: f.date.value || null, time: fromHM(f.time.value), dur: f.dur.value ? +f.dur.value : null,
-      repeat: f.repeat.value, tag: f.tag.value, note: f.note.value, links: editLinks, url, star: f.star.checked,
-    });
-    return t.date !== was ? `${dayName(t.date)}${t.wait ? ' 일정대기 칸으로 옮겼어요' : '에 옮겨 붙였어요'}` : '';
-  });
-};
-$('delTask').onclick = () => {
-  const t = store.get(editing);
-  $('editDlg').close();
-  if (t) change(() => { store.remove(t.id); return `“${short(t.title)}” 삭제했어요`; });
-};
+/* ---------- 수정 창 (크롬 위젯과 같이 씀) ---------- */
+const openEdit = editor({ change, dayName });
 /* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
 let wordWas = null;                              // 고치는 중인 단어
 const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));

@@ -2,6 +2,7 @@
 import { dayText, durText, hourText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
+import { editor } from './edit.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -16,9 +17,9 @@ const short = (s) => (s.length > 14 ? `${s.slice(0, 14)}…` : s);
 const starOn = () => $('star').getAttribute('aria-pressed') === 'true';
 
 function sticker(t) {
-  const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`].filter(Boolean).join(' ');
+  const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean).join(' ');
   return `<div class="stk${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
-    <div class="txt"><span class="ttl">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</div>
+    <button class="txt"><span><span class="ttl">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
     <button class="tail" aria-label="${esc(t.title)}, 끝냄으로 표시" title="끝냄으로 표시"></button></div>`;
 }
 function render() {
@@ -100,12 +101,14 @@ $('addForm').onsubmit = (e) => {
   renderChips();
   $('q').focus();
 };
+const openEdit = editor({ change, dayName: (date) => (date ? nameOf(date) : 'Todo 스택') });
 $('list').onclick = (e) => {
   if (dragged) return;
   const link = e.target.closest('.lnk');
   if (link) return void open(link.dataset.url, '_blank', 'noopener');
-  const id = e.target.closest('.tail')?.closest('[data-id]').dataset.id;
+  const id = e.target.closest('.txt, .tail')?.closest('[data-id]').dataset.id;
   if (!id) return;
+  if (e.target.closest('.txt')) return openEdit(store.get(id));
   change(() => {
     const t = store.get(id);
     if (!t || t.doneAt) return '';
