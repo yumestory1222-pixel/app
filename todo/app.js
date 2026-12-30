@@ -1,4 +1,4 @@
-import { addDays, dayText, durText, fromHM, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
+import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
 import { ALL, editor, swatches } from './edit.js';
@@ -23,6 +23,7 @@ let panel = 'todo';                              // 스택 칸에 보이는 것:
 let when = null;                                 // 루틴을 적을 때 고른 주기 {freq, dows, md}
 let drag = null, press = null;
 let flipping = false;
+let arrive = null;                               // 책장이 다 넘어간 뒤 할 일
 
 const single = matchMedia('(max-width: 760px)');  // 휴대폰: 하루씩
 const above = matchMedia('(max-width: 1040px)');  // 휴대폰과 세로로 든 태블릿: Todo 스택을 다이어리 위에
@@ -38,6 +39,7 @@ function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(
 function render() {
   if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
   if ($('binDlg').open) renderBin();
+  if ($('calDlg').open) renderCal();
   $('goToday').textContent = single.matches ? '오늘' : '이번 주';
   $('todoTop').hidden = !above.matches;
   $('todoTop').innerHTML = above.matches ? todoTop(week, panel, today) : '';
@@ -86,7 +88,7 @@ function goTo(date) {
   const opt = { duration: single.matches ? 480 : FLIP_MS, easing: 'cubic-bezier(.45, .05, .3, 1)', fill: 'forwards' };
   leaf.querySelectorAll('.shade').forEach((s) => s.animate({ opacity: [0, .22, 0] }, opt));
   const anim = leaf.animate({ transform: frames.map((d) => `rotateY(${d}deg)`) }, opt);
-  const end = () => { if (!flipping) return; flipping = false; leaf.remove(); render(); if (drag) { dragMove(); if (drag.released) endDrag(true); } };
+  const end = () => { if (!flipping) return; flipping = false; leaf.remove(); render(); arrive?.(); arrive = null; if (drag) { dragMove(); if (drag.released) endDrag(true); } };
   anim.onfinish = end;
   setTimeout(end, opt.duration + 300);           // 화면이 가려져 애니메이션이 멈춰도 끝나도록
 }
@@ -95,6 +97,37 @@ function turn(dir) {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-turn]'); if (b) turn(+b.dataset.turn); });
 $('goToday').onclick = () => goTo(today);
+
+/* ---------- 달력: 날짜를 누르면 그 날을 펼침 ---------- */
+let calMonth = '';                               // 보고 있는 달의 1일
+function renderCal() {
+  const first = fromKey(calMonth), month = first.getMonth(), from = monday(calMonth);
+  const next = toKey(new Date(first.getFullYear(), month + 1, 1)), days = [];
+  for (let d = from; d < next || days.length % 7; d = addDays(d, 1)) days.push(d);
+  $('calTitle').textContent = `${first.getFullYear()}년 ${month + 1}월`;
+  $('calGrid').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<span>${WEEK[d]}</span>`).join('') + days.map((d) => {
+    const list = store.day(d), left = list.filter((t) => !t.doneAt).length;
+    const on = single.matches ? d === day : monday(d) === week;       // 지금 펼쳐진 날(넓은 화면은 그 주)
+    const cls = [on && 'on', d === today && 'today', fromKey(d).getMonth() !== month && 'out'].filter(Boolean).join(' ');
+    return `<button data-day="${d}" class="${cls}"${d === today ? ' aria-current="date"' : ''} aria-label="${dayText(d, today).full}${list.length ? `, 할 일 ${list.length}개${left ? '' : ' 모두 끝냄'}` : ''}">${+d.slice(8)}${list.length ? `<i${left ? '' : ' class="done"'}></i>` : ''}</button>`;
+  }).join('');
+}
+function showDay(date) {
+  $('calDlg').close();
+  arrive = () => {
+    if (above.matches) $('book').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });      // Todo 스택이 위에 있어 다이어리가 아래로 밀려 있음
+    if (!single.matches) document.querySelector(live(`[data-date="${date}"]`)).closest('.daycol').animate({ backgroundColor: ['#f5c84a80', '#f5c84a80', '#f5c84a00'] }, 1600);   // 고른 날을 잠깐 표시
+  };
+  goTo(date);
+  if (!flipping) { arrive(); arrive = null; }    // 이미 펼쳐진 주
+}
+$('openCal').onclick = () => { calMonth = `${(single.matches || monday(today) !== week ? day : today).slice(0, 8)}01`; renderCal(); $('calDlg').showModal(); $('calGrid').querySelector('.today, .on')?.focus(); };
+$('calDlg').onclick = (e) => {
+  const b = e.target.closest('[data-month], [data-day]');
+  if (e.target === $('calToday')) return showDay(today);
+  if (b?.dataset.day) return showDay(b.dataset.day);
+  if (b) { const d = fromKey(calMonth); calMonth = toKey(new Date(d.getFullYear(), d.getMonth() + +b.dataset.month, 1)); renderCal(); }
+};
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { endDrag(false); if (target) { target = null; render(); renderChips(); } }
   if (e.target.closest('input, textarea, select, dialog') || e.altKey || e.ctrlKey || e.metaKey) return;

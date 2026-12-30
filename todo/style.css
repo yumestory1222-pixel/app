@@ -196,8 +196,8 @@ body.drag .trash { display: flex; }
 .binlist b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .binlist small { color: #6a675f; font-size: 12.5px; }
 .binlist .ghost { padding: 7px 10px; font-size: 14px; }
-#openBin svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (hover: none), (max-width: 1000px) { #openBin svg { display: block; } #openBin .desktop { display: none; } }   /* 좁으면 그림만 */
+:is(#openBin, #openCal) svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: none), (max-width: 1000px) { :is(#openBin, #openCal) svg { display: block; } .weeknav .desktop { display: none; } }   /* 좁으면 그림과 짧은 말만 */
 @media (min-width: 761px) and (max-width: 1000px) { .weeknav { gap: 4px; } .weeknav .deskbtn { padding: 0 9px; } }
 body.drag .toast { visibility: hidden; }
 .trashing .trash { background: var(--red); border: 2px solid var(--red); color: #fff; transform: translateX(-50%) scale(1.12); }
@@ -217,6 +217,20 @@ body.drag { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 dialog { background: #f7f5ee; color: var(--ink); border: 0; border-radius: 12px; padding: 20px; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-shadow: 0 20px 60px #0009; }
 dialog::backdrop { background: #14181799; }
 dialog h2 { margin: 0 0 12px; font-size: 18px; }
+/* 달력 */
+.calhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.calhead h2 { margin: 0; }
+.calhead button { width: 44px; min-height: 44px; padding: 0 0 3px; font-size: 22px; line-height: 1; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 0; text-align: center; }
+.cal span { font-size: 12.5px; color: #6a675f; padding: 4px 0; }
+.cal button { position: relative; min-height: 46px; padding: 0 0 6px; font-size: 16px; border-radius: 8px; color: var(--ink); }
+.cal button:hover { background: #e6e2d5; }
+.cal .out { color: #77736a; font-size: 14px; }
+.cal .on { background: color-mix(in srgb, var(--acc) 13%, transparent); }
+.cal .today { color: var(--red); font-weight: 700; box-shadow: inset 0 0 0 2px var(--red); }
+.cal i { position: absolute; left: 50%; bottom: 7px; width: 6px; height: 6px; margin-left: -3px; border-radius: 3px; background: var(--acc); }
+.cal i.done { opacity: .35; }
+@media (min-width: 761px) { .cal .on { border-radius: 0; } .cal .on:nth-child(7n + 1) { border-radius: 8px 0 0 8px; } .cal .on:nth-child(7n) { border-radius: 0 8px 8px 0; } .cal .on.today { border-radius: 8px; } }
 dialog form { display: flex; flex-direction: column; gap: 12px; }
 dialog form h2 { margin: 0; }
 dialog label:not(.ghost) { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: #55524b; min-width: 0; }
@@ -362,8 +376,12 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .stk small { font-size: calc(12.5px * var(--ts)); }
   .leaf, .leaf.fwd, .leaf.back { left: var(--px); right: var(--px); width: auto; transform-origin: 0 50%; }
 }
-/* 아주 좁은 휴대폰: 버튼 일곱 개가 한 줄에 들어가게 */
+/* 휴대폰: 버튼 여덟 개가 한 줄에 들어가게 */
+@media (max-width: 440px) {
+  .weeknav { gap: 4px; }
+  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 6px; }
+}
 @media (max-width: 360px) {
   .weeknav { gap: 3px; }
-  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 5px; font-size: 13.5px; }
+  .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 3px; font-size: 13.5px; }
 }
