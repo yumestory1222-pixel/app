@@ -15,6 +15,7 @@
   --print: #66635b;
   --red: #c22f2f;
   /* 아이폰 같은 화면 요소 */
+  --sr: 3px;               /* 스티커 모서리 */
   --blue: #007aff;
   --fill: #7676801f; --fill2: #76768033;   /* 회색 버튼, 누르거나 올렸을 때 */
   --hair: #3c3c4326;       /* 가는 구분선 */
@@ -193,8 +194,8 @@ button.chip:hover { background: #fff; }
 .hint { font-family: var(--hand); font-size: calc(17px * var(--fk)); color: var(--print); margin: 0; padding: 8px 10px; line-height: 1.25; }
 
 /* 스티커 */
-.stk { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); display: flex; background: #fff; border-radius: 10px; box-shadow: 0 0 0 .5px #0000001a, 0 1px 3px #0000001f; z-index: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.stk .txt { flex: 1; min-width: 0; text-align: left; padding: 0 4px 0 10px; border-radius: 10px 0 0 10px; font-family: var(--hand); line-height: 1.02; cursor: grab; }
+.stk { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); display: flex; background: #fff; border-radius: var(--sr); box-shadow: 0 0 0 .5px #0000001a, 0 1px 3px #0000001f; z-index: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stk .txt { flex: 1; min-width: 0; text-align: left; padding: 0 4px 0 10px; border-radius: var(--sr) 0 0 var(--sr); font-family: var(--hand); line-height: 1.02; cursor: grab; }
 .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ttl { font-size: calc(21px * var(--ts)); font-weight: 700; }
 .ttl.long { font-size: calc(17.5px * var(--ts)); }
@@ -204,7 +205,7 @@ button.chip:hover { background: #fff; }
 .lnk.go svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .lnk:hover { background: #d7e6fa; }
 .stk small { font-size: calc(14px * var(--ts)); color: #5e5b54; }
-.stk .tail { width: var(--tail); flex: none; background: var(--c); border-radius: 0 10px 10px 0; font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
+.stk .tail { width: var(--tail); flex: none; background: var(--c); border-radius: 0 var(--sr) var(--sr) 0; font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
 .stk .tail:empty:hover::before, .stk .tail:empty:focus-visible::before { content: '✓'; opacity: .55; }
 /* 끝낸 루틴은 흐리게, 다이어리에 미리 보이는 루틴은 점선 */
 .rtn.done .ttl, .stk.got .ttl { text-decoration: line-through; color: #6b6860; }
@@ -213,8 +214,8 @@ button.chip:hover { background: #fff; }
 .stk.plan .tail { background: color-mix(in srgb, var(--c) 45%, transparent); }
 .stk:hover { z-index: 2; box-shadow: 0 0 0 .5px #0000001a, 0 3px 10px #0000002e; }
 .stk.dragging { opacity: .3; }
-.target, .dropmark { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); border: 2px solid var(--blue); border-radius: 10px; background: color-mix(in srgb, var(--blue) 12%, transparent); pointer-events: none; z-index: 4; }
-.ghost-stk { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border-radius: 10px; box-shadow: 0 14px 34px #0000004d; }
+.target, .dropmark { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); border: 2px solid var(--blue); border-radius: var(--sr); background: color-mix(in srgb, var(--blue) 12%, transparent); pointer-events: none; z-index: 4; }
+.ghost-stk { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border-radius: var(--sr); box-shadow: 0 14px 34px #0000004d; }
 .ghost-stk .stk { top: 0; right: 0; height: 100%; }
 .ghost-stk .txt { background: #fff; }
 /* 휴지통: 끄는 동안만 보임. 넓은 스티커에 가리지 않게 스티커보다 위에 둠 */
@@ -317,7 +318,7 @@ form .dlgbtns { margin-top: 4px; }
 .hourgrid button:hover, .hourgrid button[aria-pressed=true] { background: var(--c); }
 
 dialog.wide { width: min(680px, calc(100vw - 24px)); }
-.sample { --c: #9dd87e; display: flex; height: calc(46px * var(--grow)); max-width: 320px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 .5px #0000001a, 0 1px 4px #00000026; font-family: var(--hand); font-size: calc(21px * var(--ts)); font-weight: 700; }
+.sample { --c: #9dd87e; display: flex; height: calc(46px * var(--grow)); max-width: 320px; background: #fff; border-radius: var(--sr); overflow: hidden; box-shadow: 0 0 0 .5px #0000001a, 0 1px 4px #00000026; font-family: var(--hand); font-size: calc(21px * var(--ts)); font-weight: 700; }
 .sample span, .sample b { display: flex; align-items: center; white-space: nowrap; }
 .sample span { flex: 1; padding-left: 10px; overflow: hidden; }
 .sample b { width: calc(52px * var(--fs)); justify-content: center; background: var(--c); font-size: calc(20px * var(--ts)); }
