@@ -606,7 +606,7 @@ function renderCats() {
   const all = [...store.state.tasks, ...store.state.routines];
   $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}"></i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
     <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 고치기">고치기</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
-  $('catColors').innerHTML = swatches(ALL, catColor);
+  $('catColors').innerHTML = swatches(ALL, catColor, (c) => store.state.cats.filter((x) => x.color === c).map((x) => x.name));
   $('saveCat').textContent = catWas ? '저장' : '추가';
 }
 function fillCat(c) {
