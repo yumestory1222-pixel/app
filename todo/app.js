@@ -52,7 +52,7 @@ function render() {
   $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   if (cat && !store.catOf({ tag: cat })) cat = '';   // 그 사이 지우거나 이름을 바꾼 카테고리
-  $('cats').innerHTML = `<button type="button" class="deskbtn small" data-cats>카테고리</button>${catPills(cat)}`;
+  $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 고치기" aria-label="카테고리 만들고 고치기">+<span> 카테고리</span></button>`;
   paintTail();
   $('swatches').innerHTML = `${swatches(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
