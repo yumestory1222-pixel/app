@@ -15,7 +15,11 @@ export function fillCats(select, tag = '') {
   select.innerHTML = '<option value="">없음 (색 직접 고르기)</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
   select.value = tag;
 }
-export const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
+/** 색 버튼들. namesOf(색)이 이름들을 주면 그 색 위에 적음. 여럿이면 첫 이름과 나머지 수 */
+export const swatches = (list, cur, namesOf = () => []) => list.map((c) => {
+  const names = namesOf(c), by = esc(names.join(', '));
+  return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span>${esc(names[0])}${names[1] ? `+${names.length - 1}` : ''}</span>`}</button>`;
+}).join('');
 
 const HTML = `
   <dialog id="editDlg" aria-labelledby="editTitle">
