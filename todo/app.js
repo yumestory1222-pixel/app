@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { ALL, editor, swatches } from './edit.js';
+import { ALL, catPills, editor, fillCats, swatches } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -21,6 +21,7 @@ let toastTimer = 0;
 let editing = null, editColor = '';
 let panel = 'todo';                              // 스택 칸에 보이는 것: todo | routine
 let when = null;                                 // 루틴을 적을 때 고른 주기 {freq, dows, md}
+let cat = '';                                    // 새 스티커에 붙일 카테고리. 비었으면 고른 색
 let drag = null, press = null;
 let flipping = false;
 let arrive = null;                               // 책장이 다 넘어간 뒤 할 일
@@ -50,9 +51,14 @@ function render() {
   $('addTo').hidden = panel === 'routine';
   $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
-  $('writer').style.setProperty('--c', hexOf(color));
-  $('swatches').innerHTML = `${swatches(quick, color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
+  if (cat && !store.catOf({ tag: cat })) cat = '';   // 그 사이 지우거나 이름을 바꾼 카테고리
+  $('cats').innerHTML = `<button type="button" class="deskbtn small" data-cats>카테고리</button>${catPills(cat)}`;
+  paintTail();
+  $('swatches').innerHTML = `${swatches(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
+
+/** 적는 중인 스티커의 색을 입력 칸 꼬리에 보임 */
+function paintTail() { $('writer').style.setProperty('--c', hexOf(store.colorOf({ tag: (panel !== 'routine' && readInput().tag) || cat, color: store.state.settings.color }))); }
 
 /* ---------- 책장 넘기기 ---------- */
 /** date가 있는 곳을 펼침. 넓은 화면은 그 주, 휴대폰은 그 날 */
@@ -220,6 +226,7 @@ function setPanel(id) {
   renderChips();
 }
 function renderChips() {
+  paintTail();
   $('writer').classList.toggle('pri-on', panel !== 'routine' && !!readInput().star);   // 우선순위로 적는 중이면 빨간 테두리
   if (panel === 'routine') {
     const r = readRoutine();
@@ -279,16 +286,16 @@ $('addForm').onsubmit = (e) => {
     $('q').value = '';
     skip = new Set();
     when = { freq: r.freq, dows: r.dows, md: r.md };   // 같은 주기로 이어서 적기 쉽게
-    change(() => { store.saveRoutine({ ...r, title: r.title || raw, color: store.state.settings.color }); return ''; });
+    change(() => { store.saveRoutine({ ...r, title: r.title || raw, tag: cat, color: store.state.settings.color }); return ''; });
     return renderChips();
   }
   const p = readInput(), at = target;
   $('q').value = '';
   skip = new Set();
-  if (at?.cart) change(() => { store.add({ title: raw, cart: true, color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
+  if (at?.cart) change(() => { store.add({ title: raw, cart: true, tag: cat, color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
   else target = null, change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
-    store.add({ ...p, title: p.title || raw, color: store.state.settings.color }, at && here ? at.row : null);
+    store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color }, at && here ? at.row : null);
   });
   renderChips();
 };
@@ -297,7 +304,7 @@ $('swatches').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) useColor(b.dataset.color);
 };
-function useColor(c) { store.pickColor(c); store.save(); render(); $('q').focus(); }
+function useColor(c) { cat = ''; store.pickColor(c); store.save(); render(); $('q').focus(); }
 function openPalette() {
   $('allColors').innerHTML = swatches(ALL, store.state.settings.color);
   $('colorDlg').showModal();
@@ -307,6 +314,14 @@ $('writerTail').onclick = openPalette;
 $('allColors').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) { $('colorDlg').close(); useColor(b.dataset.color); }
+};
+$('cats').onclick = (e) => {
+  if (e.target.closest('[data-cats]')) { fillCat(); return $('catDlg').showModal(); }
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  cat = b.dataset.cat === cat ? '' : b.dataset.cat;   // 한 번 더 누르면 풀림
+  render();
+  $('q').focus();
 };
 $('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.addTo === 'top' ? 'bottom' : 'top'; store.save(); render(); };
 
@@ -318,7 +333,7 @@ function tail(t) {
   if (!t.doneAt && !(t.date && t.date < today)) return finish(t, today, nowMin());
   editing = t.id;
   $('hourName').textContent = `${t.title} · ${dayText(t.date, today).full}`;
-  $('hourGrid').style.setProperty('--c', hexOf(t.color));
+  $('hourGrid').style.setProperty('--c', hexOf(store.colorOf(t)));
   const cur = t.doneAt ? Math.floor(store.minOf(t.doneAt) / 60) : -1;
   $('hourGrid').innerHTML = [['오전', 0], ['오후', 12]].map(([name, from]) => `<span>${name}</span>` + Array.from({ length: 12 }, (_, i) =>
     `<button data-hour="${from + i}" aria-pressed="${from + i === cur}" aria-label="${name} ${hourText((from + i) * 60)}">${hourText((from + i) * 60)}</button>`).join('')).join('');
@@ -581,10 +596,51 @@ $('wordList').onclick = (e) => {
   $('linkForm').elements.word.focus();
 };
 
+/* ---------- 카테고리 창 ---------- */
+let catWas = '', catColor = '';                  // 고치는 중인 카테고리와 고른 색
+function renderCats() {
+  const all = [...store.state.tasks, ...store.state.routines];
+  $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}"></i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
+    <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 고치기">고치기</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
+  $('catColors').innerHTML = swatches(ALL, catColor);
+  $('saveCat').textContent = catWas ? '저장' : '추가';
+}
+function fillCat(c) {
+  const used = store.state.cats.map((x) => x.color);
+  catWas = c?.name ?? '';
+  catColor = c?.color ?? [...store.state.settings.quick, ...ALL].find((x) => !used.includes(x)) ?? ALL[0];   // 새 카테고리는 아직 안 쓴 색으로
+  $('catForm').elements.name.value = catWas;
+  $('catMsg').textContent = '';
+  renderCats();
+}
+$('catForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = $('catForm').elements.name, name = f.value.trim().replace(/^#/, '').trim();
+  const wrong = !name ? '카테고리 이름을 적어 주세요.' : name !== catWas && store.catOf({ tag: name }) ? '같은 이름의 카테고리가 있어요.' : '';
+  $('catMsg').textContent = wrong;
+  if (wrong) return f.focus();
+  if (cat && cat === catWas) cat = name;
+  change(() => { store.saveCat(name, catColor, catWas); });
+  fillCat();
+  f.focus();
+};
+$('catForm').oninput = () => { $('catMsg').textContent = ''; };
+$('catForm').onclick = (e) => {
+  const b = e.target.closest('[data-color], [data-fixcat], [data-uncat]');
+  if (!b) return;
+  if (b.dataset.color) { catColor = b.dataset.color; renderCats(); return $('catColors').querySelector(`[data-color=${catColor}]`).focus(); }
+  if (b.dataset.fixcat) { fillCat(store.state.cats[b.dataset.fixcat]); return $('catForm').elements.name.focus(); }
+  const { name } = store.state.cats[b.dataset.uncat];
+  change(() => { store.removeCat(name); });
+  if (name === catWas) fillCat(); else renderCats();
+  $('catForm').elements.name.focus();
+};
+
 /* ---------- 루틴 수정 창 ---------- */
 let editWhen = null;
 const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
-const renderRoutineColors = () => { $('routineColors').innerHTML = swatches(ALL, editColor); };
+const renderRoutineColors = () => { $('routineColors').innerHTML = swatches(ALL, editColor); $('routineColors').hidden = !!store.catOf({ tag: $('routineForm').elements.tag.value }); };
+$('routineForm').elements.tag.onchange = renderRoutineColors;
 function openRoutine(r) {
   editing = r.id;
   editColor = r.color;
@@ -592,6 +648,7 @@ function openRoutine(r) {
   const f = $('routineForm').elements;
   f.title.value = r.title;
   f.time.value = r.time != null ? toHM(r.time) : '';
+  fillCats(f.tag, r.tag);
   renderRoutineColors();
   renderWhen();
   $('routineDlg').showModal();
@@ -610,7 +667,7 @@ $('routineWhen').onclick = (e) => {
 $('routineWhen').onchange = (e) => { if (e.target.matches('[data-md]') && e.target.value) editWhen.md = e.target.value.slice(5); };
 $('routineForm').onsubmit = () => {
   const f = $('routineForm').elements;
-  if (store.routine(editing) && f.title.value.trim()) change(() => { store.saveRoutine({ ...editWhen, title: f.title.value, color: editColor, time: fromHM(f.time.value) }, editing); return ''; });
+  if (store.routine(editing) && f.title.value.trim()) change(() => { store.saveRoutine({ ...editWhen, title: f.title.value, color: editColor, tag: f.tag.value, time: fromHM(f.time.value) }, editing); return ''; });
 };
 $('delRoutine').onclick = () => {
   const r = store.routine(editing);
@@ -626,7 +683,7 @@ function renderBin() {
   const list = store.binned();
   $('binList').innerHTML = list.map((b) => {
     const d = toKey(new Date(b.at)), when = d === today ? toHM(store.minOf(b.at)) : dayText(d, today).near || dayText(d, today).full;
-    return `<li><i style="--c:${hexOf(b.item.color)}"></i><div><b>${esc(b.item.title)}</b><small>${esc(binWhere(b))} · ${when}에 지움</small></div><button class="ghost" data-revive="${b.kind}:${b.item.id}" aria-label="${esc(b.item.title)} 되살리기">되살리기</button></li>`;
+    return `<li><i style="--c:${hexOf(store.colorOf(b.item))}"></i><div><b>${esc(b.item.title)}</b><small>${esc(binWhere(b))} · ${when}에 지움</small></div><button class="ghost" data-revive="${b.kind}:${b.item.id}" aria-label="${esc(b.item.title)} 되살리기">되살리기</button></li>`;
   }).join('') || '<li class="muted">휴지통이 비어 있어요.</li>';
   $('emptyBin').hidden = !list.length;
 }

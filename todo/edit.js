@@ -7,6 +7,14 @@ import * as store from './store.js';
 const $ = (id) => document.getElementById(id);
 const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
 export const ALL = [...PALETTE.keys()];
+/** 카테고리 고르는 버튼들 */
+export const catPills = (cur) => store.state.cats.map((c) => `<button type="button" class="cat" style="--c:${hexOf(c.color)}" data-cat="${esc(c.name)}" aria-pressed="${c.name === cur}">${esc(c.name)}</button>`).join('');
+/** 수정 창의 카테고리 목록을 채움. 카테고리로 등록하지 않은 태그가 있으면 그대로 둘 수 있게 함 */
+export function fillCats(select, tag = '') {
+  const names = store.state.cats.map((c) => c.name);
+  select.innerHTML = '<option value="">없음 (색 직접 고르기)</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
+  select.value = tag;
+}
 export const swatches = (list, cur) => list.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
 
 const HTML = `
@@ -19,6 +27,7 @@ const HTML = `
         <p id="linkMsg" class="err" role="alert"></p>
         <ul id="linkList"></ul>
       </div>
+      <label>카테고리<select name="tag"></select></label>
       <div class="swatches grid" id="editColors" role="group" aria-label="스티커 색"></div>
       <div class="two">
         <label>날짜<input name="date" type="date"></label>
@@ -28,7 +37,6 @@ const HTML = `
         <label>걸리는 시간(분)<input name="dur" type="number" inputmode="numeric" min="1" max="1440"></label>
         <label>반복<select name="repeat"><option value="">없음</option><option value="daily">매일</option><option value="weekdays">평일</option><option value="weekly">매주</option></select></label>
       </div>
-      <label>태그<input name="tag" maxlength="20" placeholder="업무"></label>
       <label>메모<textarea name="note" rows="3" maxlength="5000"></textarea></label>
       <label class="check"><input name="star" type="checkbox">중요한 일 (스택에서는 우선순위 칸)</label>
       <p class="muted" id="editHint"></p>
@@ -46,7 +54,8 @@ export function editor(change) {
   const dlg = $('editDlg'), f = $('editForm').elements;
   let id = null, color = '';
   let links = [];                                // 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만
-  const renderColors = () => { $('editColors').innerHTML = swatches(ALL, color); };
+  const renderColors = () => { $('editColors').innerHTML = swatches(ALL, color); $('editColors').hidden = !!store.catOf({ tag: f.tag.value }); };   // 카테고리에 넣으면 그 색을 씀
+  f.tag.addEventListener('change', renderColors);
   const renderLinks = () => {
     $('linkList').innerHTML = links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${f.title.value.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
   };
@@ -86,7 +95,7 @@ export function editor(change) {
     f.time.value = t.time != null ? toHM(t.time) : '';
     f.dur.value = t.dur || '';
     f.repeat.value = t.repeat;
-    f.tag.value = t.tag;
+    fillCats(f.tag, t.tag);
     f.note.value = t.note;
     f.star.checked = t.star;
     f.url.value = t.url || '';

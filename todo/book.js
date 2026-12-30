@@ -28,11 +28,11 @@ function wordsHtml(t) {
 }
 
 export function sticker(t, row, col = 0) {
-  const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean);
+  const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && !store.catOf(t) && `#${t.tag}`, t.note && '메모'].filter(Boolean);
   const time = !t.doneAt ? '' : t.cart ? '✓' : hourText(store.minOf(t.doneAt));
   const label = t.cart ? (t.doneAt ? '아직 안 산 것으로 되돌리기' : '샀다고 표시하기') : t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
-  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
-    <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
+  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(store.colorOf(t))}">
+    <button class="txt" data-act="edit"${store.catOf(t) ? ` title="${esc(t.tag)}"` : ''}><span class="clip"><span class="ttl${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }
 
@@ -44,7 +44,7 @@ function routineStk(r, row, col, today, plan, short) {
   const at = task?.doneAt && toKey(new Date(task.doneAt));
   const done = !at ? '' : at === today ? hourText(store.minOf(task.doneAt)) : r.freq === 'weekly' ? WEEK[weekday(at)] : `${+at.slice(5, 7)}/${+at.slice(8)}`;
   const bits = [plan ? store.FREQ[r.freq] : short && r.freq === 'daily' ? '' : whenText(r, short), r.time != null && toHM(r.time)].filter(Boolean).join(' ');
-  return `<div class="stk ${plan ? 'plan' : 'rtn'}${at ? ' done' : ''}" data-id="r:${r.id}:${slot}" style="--r:${row}; --k:${col}; --c:${hexOf(r.color)}">
+  return `<div class="stk ${plan ? 'plan' : 'rtn'}${at ? ' done' : ''}" data-id="r:${r.id}:${slot}" style="--r:${row}; --k:${col}; --c:${hexOf(store.colorOf(r))}">
     <button class="txt" data-act="edit" aria-label="${esc(r.title)}, ${whenText(r)} 루틴 수정"><span class="clip"><span class="ttl${r.title.length > 8 ? ' long' : ''}">${titleHtml(r)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(r.title)}, ${at ? '끝냄, 시간 고치기' : '끝냄으로 표시'}">${done}</button></div>`;
 }

@@ -28,6 +28,8 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 .stk.held .ttl { font-size: calc(18px * var(--ts)); }
 .stk.held .tail { align-self: stretch; }
 .sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }
+/* 카테고리가 많아도 할 일이 보이게 두 줄까지만 */
+.cats { order: 0; flex: none; flex-wrap: wrap; max-height: 76px; overflow-y: auto; }
 /* 끌 때 글자가 선택되지 않게. 알림이 떠 있는 동안에는 맨 아래 스티커를 올려 볼 수 있게 */
 main, .toast { user-select: none; -webkit-user-select: none; }
 body.drag, body:has(.toast:not([hidden])) { padding-bottom: 72px; }

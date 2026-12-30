@@ -2,7 +2,7 @@
 import { dayText, durText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { editor } from './edit.js';
+import { catPills, editor } from './edit.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -11,6 +11,7 @@ import { closeTrash, overTrash } from './trash.js';
 
 const $ = (id) => document.getElementById(id);
 let today = toKey(new Date());
+let cat = '';                                    // 새 스티커에 붙일 카테고리
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null, toastTimer = 0, fresh = null;
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -18,9 +19,9 @@ const short = (s) => (s.length > 14 ? `${s.slice(0, 14)}…` : s);
 const starOn = () => $('star').getAttribute('aria-pressed') === 'true';
 
 function sticker(t) {
-  const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean).join(' ');
+  const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && !store.catOf(t) && `#${t.tag}`, t.note && '메모'].filter(Boolean).join(' ');
   const label = !t.cart ? '끝냄으로 표시' : t.doneAt ? '아직 안 산 것으로 되돌리기' : '샀다고 표시하기';
-  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
+  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(store.colorOf(t))}">
     <button class="txt"><span><span class="ttl">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
     <button class="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${t.cart && t.doneAt ? '✓' : ''}</button></div>`;
 }
@@ -29,8 +30,10 @@ function render() {
   Object.assign(root.dataset, { leather, paper });
   root.style.setProperty('--fs', size / 100);
   applyFont(font);
-  $('writerTail').style.setProperty('--c', hexOf(color));
-  $('swatches').innerHTML = quick.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === color}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
+  if (cat && !store.catOf({ tag: cat })) cat = '';
+  $('cats').innerHTML = catPills(cat);
+  paintTail();
+  $('swatches').innerHTML = quick.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${!cat && c === color}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
   const pri = store.stack(true), list = store.stack(false);
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');
@@ -68,7 +71,9 @@ function readInput() {
   return { ...p, star: !!p.star || starOn() };
 }
 const nameOf = (date) => { const d = dayText(date, today); return d.near ? `${d.near} (${WEEK[weekday(date)]})` : d.full; };
+const paintTail = () => $('writerTail').style.setProperty('--c', hexOf(store.colorOf({ tag: readInput().tag || cat, color: store.state.settings.color })));
 function renderChips() {
+  paintTail();
   const p = readInput();
   document.querySelector('.writer').classList.toggle('pri-on', p.star);
   const chip = (kind, text) => (p.found.includes(kind) ? `<button type="button" class="chip" data-skip="${kind}" aria-label="${esc(text)}, 해석하지 않고 글자로 두기">${esc(text)}</button>` : `<span class="chip">${esc(text)}</span>`);
@@ -86,7 +91,11 @@ $('chips').onclick = (e) => {
 $('star').onclick = () => { $('star').setAttribute('aria-pressed', !starOn()); renderChips(); $('q').focus(); };
 $('swatches').onclick = (e) => {
   const b = e.target.closest('[data-color]');
-  if (b) { change(() => { store.pickColor(b.dataset.color); return ''; }); $('q').focus(); }
+  if (b) { cat = ''; change(() => { store.pickColor(b.dataset.color); return ''; }); $('q').focus(); }
+};
+$('cats').onclick = (e) => {
+  const b = e.target.closest('[data-cat]');
+  if (b) { cat = b.dataset.cat === cat ? '' : b.dataset.cat; render(); $('q').focus(); }
 };
 $('addForm').onsubmit = (e) => {
   e.preventDefault();
@@ -94,7 +103,7 @@ $('addForm').onsubmit = (e) => {
   if (!raw) return $('q').focus();
   const p = readInput();
   change(() => {
-    const t = store.add({ ...p, title: p.title || raw, color: store.state.settings.color });
+    const t = store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color });
     fresh = t.id;
   });
   $('q').value = '';
