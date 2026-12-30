@@ -75,12 +75,12 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* 책상 위 도구 */
 .top { display: grid; grid-template-columns: minmax(0, 620px) auto; justify-content: space-between; gap: 10px 20px; color: var(--acc); margin-bottom: 16px; }
 #addForm { display: flex; gap: 10px; }
-.writer { flex: 1; min-width: 0; display: flex; background: #fffffff2; color: var(--ink); border-radius: 14px; box-shadow: var(--float); overflow: hidden; }
-.writer input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-family: var(--hand); font-size: calc(21px * var(--fk)); font-weight: 700; height: 46px; padding: 0 16px; }
+.writer { flex: 1; min-width: 0; display: flex; background: #fff; color: var(--ink); border-radius: var(--sr); box-shadow: 0 0 0 .5px #0000001a, 0 1px 3px #0000001f; overflow: hidden; }   /* 스티커와 같은 모양 */
+.writer input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-family: var(--hand); font-size: calc(21px * var(--fk)); font-weight: 700; height: 46px; padding: 0 12px; }
 .writer input::placeholder { color: #77736a; font-weight: 400; }
 .writer:focus-within { outline: 2.5px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 0; }
 .writer.pri-on, .writer.pri-on:focus-within { outline: 3px solid var(--red); outline-offset: 0; }
-.writer .tail { width: 34px; height: 34px; margin: 6px; flex: none; border-radius: 17px; background: var(--c); box-shadow: inset 0 0 0 1px #0000000f; }
+.writer .tail { width: 56px; flex: none; background: var(--c); }
 .primary { background: var(--acc); color: #fff; font-weight: 700; line-height: 1.3; padding: 12px 20px; border-radius: 14px; white-space: nowrap; }
 .primary:hover { filter: brightness(1.2); }
 .weeknav { display: flex; align-items: center; align-self: center; padding: 3px; border-radius: 23px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--float), inset 0 0 0 1px #ffffff80; }
@@ -397,6 +397,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .top { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
   #addForm { gap: 8px; }
   .writer input { font-size: 19px; }
+  .writer .tail { width: 40px; }
   .primary { padding: 11px 16px; }
   .weeknav { order: 3; align-self: auto; }
   .weeknav .deskbtn:not(.icon) { padding: 0 10px; }

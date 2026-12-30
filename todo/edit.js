@@ -39,16 +39,18 @@ export function tabDrag(box, done) {
   };
   const end = (commit) => {
     if (!p) return;
-    const { tab, was, on } = p;
+    const { tab, was, on, x, x0 } = p;
     clearTimeout(p.timer);
     p = null;
     if (!on) return;
     tab.classList.remove('lift');
     tab.style.transform = '';
     if (!commit) return box.querySelector('.all').after(...was);
+    const now = tabs(), same = now.every((t, i) => t === was[i]);
+    if (same && Math.abs(x - x0) < 30) { moved = false; tab.click(); }   // 누르다 조금 흔들린 것은 누른 것으로
+    moved = true;
     setTimeout(() => { moved = false; });        // 놓은 직후의 클릭은 무시
-    const now = tabs();
-    if (now.some((t, i) => t !== was[i])) done(now.map((t) => t.dataset.cat));
+    if (!same) done(now.map((t) => t.dataset.cat));
   };
   box.addEventListener('pointerdown', (e) => {
     const tab = e.target.closest('[data-cat]:not(.all)');
