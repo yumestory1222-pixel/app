@@ -188,6 +188,8 @@ export function saveCat(name, color, was = '') {
   if (was && was !== name) for (const it of [...state.tasks, ...state.routines]) if (it.tag === was) it.tag = name;
   return name;
 }
+/** 카테고리를 names 순서로 놓음 */
+export function orderCats(names) { const at = (c) => names.indexOf(c.name) + 1 || Infinity; state.cats = [...state.cats].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b))); }
 export function removeCat(name) { state.cats = state.cats.filter((c) => c.name !== name); }
 export const get = (id) => state.tasks.find((t) => t.id === id);
 /** 보고 있는 카테고리 탭. 비었으면 전체. 저장하지 않음. 아래 목록들은 이 카테고리 것만 주고, 숨은 스티커의 자리와 순서는 그대로 둠 */
