@@ -21,7 +21,7 @@ let toastTimer = 0;
 let editing = null, editColor = '';
 let panel = 'todo';                              // 스택 칸에 보이는 것: todo | routine
 let when = null;                                 // 루틴을 적을 때 고른 주기 {freq, dows, md}
-let cat = '';                                    // 새 스티커에 붙일 카테고리. 비었으면 고른 색
+let cat = '';                                    // 보고 있는 카테고리 탭. 새 스티커에도 붙음. 비었으면 전체
 let drag = null, press = null;
 let flipping = false;
 let arrive = null;                               // 책장이 다 넘어간 뒤 할 일
@@ -38,6 +38,8 @@ const withPanel = () => !above.matches && panel;
 const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
 function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
+  if (cat && !store.catOf({ tag: cat })) cat = '';   // 그 사이 지우거나 이름을 바꾼 카테고리
+  store.show(cat);
   if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
   if ($('binDlg').open) renderBin();
   if ($('calDlg').open) renderCal();
@@ -51,7 +53,6 @@ function render() {
   $('addTo').hidden = panel === 'routine';
   $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
-  if (cat && !store.catOf({ tag: cat })) cat = '';   // 그 사이 지우거나 이름을 바꾼 카테고리
   $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 고치기" aria-label="카테고리 만들고 고치기">+<span> 카테고리</span></button>`;
   paintTail();
   $('swatches').innerHTML = `${swatches(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
@@ -295,7 +296,7 @@ $('addForm').onsubmit = (e) => {
   if (at?.cart) change(() => { store.add({ title: raw, cart: true, tag: cat, color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
   else target = null, change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
-    store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color }, at && here ? at.row : null);
+    reveal(store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color }, at && here ? at.row : null));
   });
   renderChips();
 };
@@ -304,6 +305,9 @@ $('swatches').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) useColor(b.dataset.color);
 };
+const coarse = matchMedia('(pointer: coarse)');
+/** 방금 생긴 것이 보고 있는 탭에 없으면 그 카테고리 탭(없으면 전체)으로 옮겨 보여 줌 */
+function reveal(it) { if (it && !store.seen(it)) cat = store.catOf(it)?.name ?? ''; }
 function useColor(c) { cat = ''; store.pickColor(c); store.save(); render(); $('q').focus(); }
 function openPalette() {
   $('allColors').innerHTML = swatches(ALL, store.state.settings.color);
@@ -319,9 +323,9 @@ $('cats').onclick = (e) => {
   if (e.target.closest('[data-cats]')) { fillCat(); return $('catDlg').showModal(); }
   const b = e.target.closest('[data-cat]');
   if (!b) return;
-  cat = b.dataset.cat === cat ? '' : b.dataset.cat;   // 한 번 더 누르면 풀림
+  cat = b.dataset.cat;
   render();
-  $('q').focus();
+  if (!coarse.matches) $('q').focus();            // 손가락으로 볼 때 자판이 화면을 가리지 않게
 };
 $('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.addTo === 'top' ? 'bottom' : 'top'; store.save(); render(); };
 
@@ -695,6 +699,7 @@ $('binList').onclick = (e) => {
   let msg = '';
   change(() => {
     const it = store.revive(kind, id);
+    reveal(it);
     msg = it ? `“${short(it.title)}” ${binWhere({ kind, item: it })}에 되살렸어요` : '';
     return msg;
   });

@@ -190,13 +190,20 @@ export function saveCat(name, color, was = '') {
 }
 export function removeCat(name) { state.cats = state.cats.filter((c) => c.name !== name); }
 export const get = (id) => state.tasks.find((t) => t.id === id);
+/** 보고 있는 카테고리 탭. 비었으면 전체. 저장하지 않음. 아래 목록들은 이 카테고리 것만 주고, 숨은 스티커의 자리와 순서는 그대로 둠 */
+let only = '';
+export const show = (name) => { only = name; };
+export const seen = (it) => !only || it.tag === only;
 /** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
-export const stack = (star) => state.tasks.filter((t) => !t.date && !t.cart && (star == null || t.star === star));
+const allStack = (star) => state.tasks.filter((t) => !t.date && !t.cart && (star == null || t.star === star));
+export const stack = (star) => allStack(star).filter(seen);
 /** 그 날 일정에 붙인 스티커 */
-export const day = (date) => state.tasks.filter((t) => t.date === date);
+const allDay = (date) => state.tasks.filter((t) => t.date === date);
+export const day = (date) => allDay(date).filter(seen);
 /** 장바구니에 담은 것 */
-export const cart = () => state.tasks.filter((t) => t.cart);
-export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < today && !t.doneAt);
+const allCart = () => state.tasks.filter((t) => t.cart);
+export const cart = () => allCart().filter(seen);
+export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < today && !t.doneAt && seen(t));
 
 const UNDATED = { date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null };
 /** 스택의 index번째로. star로 우선순위 칸과 나머지를 오감. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
@@ -204,13 +211,13 @@ export function toStack(task, index, star = task.star) {
   state.tasks = state.tasks.filter((t) => t !== task);
   Object.assign(task, { star, ...UNDATED });
   delete task.cart;
-  insert(task, stack(star)[index]);
+  insert(task, (index ? stack(star) : allStack(star))[index]);   // 맨 위는 숨은 것보다도 위
 }
 /** 장바구니의 index번째로. 담긴 것의 순서만 바꿀 때는 산 표시를 남김 */
 export function toCart(task, index = Infinity) {
   state.tasks = state.tasks.filter((t) => t !== task);
   Object.assign(task, { ...UNDATED, doneAt: task.cart ? task.doneAt : null, cart: true });
-  insert(task, cart()[index]);
+  insert(task, (index ? cart() : allCart())[index]);
 }
 const insert = (task, before) => state.tasks.splice(before ? state.tasks.indexOf(before) : state.tasks.length, 0, task);
 /** 샀음 ↔ 아직 안 샀음 */
@@ -218,7 +225,7 @@ export function buy(task) { task.doneAt = task.doneAt ? null : Date.now(); }
 /** 산 것을 장바구니에서 치움. 한꺼번에 지우므로 10개뿐인 휴지통에는 넣지 않음. 치운 수를 돌려줌 */
 export function clearBought() {
   const n = state.tasks.length;
-  state.tasks = state.tasks.filter((t) => !(t.cart && t.doneAt));
+  state.tasks = state.tasks.filter((t) => !(t.cart && t.doneAt && seen(t)));
   return n - state.tasks.length;
 }
 /** 날짜의 row번째 줄에 붙임. 이미 있던 스티커는 한 줄씩 밀림. row를 안 주면 알맞은 빈 줄 */
@@ -226,7 +233,7 @@ export function stick(task, date, row = null) {
   if (task.cart) task.doneAt = null;                           // 산 표시는 일정에서는 뜻이 없음
   delete task.cart;
   Object.assign(task, { date, row: null });
-  if (row == null) task.row = freeRow(state.tasks, task); else place(day(date), task, row);
+  if (row == null) task.row = freeRow(state.tasks, task); else place(allDay(date), task, row);
 }
 function place(list, task, row) {
   let push = list.find((t) => t !== task && t.row === row);
@@ -292,7 +299,8 @@ export function nextDate(task, today) {
 /* ---------- 루틴 ---------- */
 export const routine = (id) => state.routines.find((r) => r.id === id);
 /** 매일 → 매주(요일 순) → 매년(날짜 순). 같으면 만든 순서 */
-export const routines = (freq) => state.routines.filter((r) => r.freq === freq)
+export const routines = (freq) => allRoutines(freq).filter(seen);
+const allRoutines = (freq) => state.routines.filter((r) => r.freq === freq)
   .sort((a, b) => (freq === 'weekly' ? (a.dows[0] + 6) % 7 - (b.dows[0] + 6) % 7 : freq === 'yearly' ? a.md.localeCompare(b.md) : 0) || (a.time ?? 1440) - (b.time ?? 1440));
 export function saveRoutine(fields, id) {
   const r = cleanRoutine({ ...(id && routine(id)), ...fields });
@@ -321,17 +329,17 @@ export function turnOf(r, today) {
   return all.find((x) => !x.task?.doneAt) || all.sort((a, b) => b.task.doneAt - a.task.doneAt)[0];
 }
 /** 오늘 해야 하는데 아직 안 끝낸 루틴 수 */
-export const leftToday = (today) => state.routines.filter((r) => due(r, today) && !made(r, today)?.doneAt).length;
+export const leftToday = (today) => state.routines.filter((r) => seen(r) && due(r, today) && !made(r, today)?.doneAt).length;
 /** 다이어리에 미리 보일 매주·매년 루틴 [{r, row}]. 저장하지 않고 스티커가 없는 줄에 그림만 그림. 매일은 칸이 가득 차므로 뺌 */
 export function plans(date, today) {
   if (date < today) return [];
-  const used = new Set(day(date).map((t) => t.row));
-  return [...routines('weekly'), ...routines('yearly')].filter((r) => due(r, date) && !made(r, date)).map((r) => {
+  const used = new Set(allDay(date).map((t) => t.row));
+  return [...allRoutines('weekly'), ...allRoutines('yearly')].filter((r) => due(r, date) && !made(r, date)).map((r) => {
     let row = !half(date) && (r.time ?? 0) >= 780 ? PM_ROW : 0;
     while (used.has(row)) row++;
     used.add(row);
     return { r, row };
-  });
+  }).filter((p) => seen(p.r));
 }
 /** 루틴을 date에 붙일 스티커로 만듦. slot을 안 주면 그 날 몫, 그 날이 하는 날이 아니면 지금 차례 몫 */
 export function fromRoutine(r, date, row, today, slot) {
