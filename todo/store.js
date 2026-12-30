@@ -195,6 +195,7 @@ export const get = (id) => state.tasks.find((t) => t.id === id);
 /** 보고 있는 카테고리 탭. 비었으면 전체. 저장하지 않음. 아래 목록들은 이 카테고리 것만 주고, 숨은 스티커의 자리와 순서는 그대로 둠 */
 let only = '';
 export const show = (name) => { only = name; };
+export const viewing = () => only;
 export const seen = (it) => !only || it.tag === only;
 /** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
 const allStack = (star) => state.tasks.filter((t) => !t.date && !t.cart && (star == null || t.star === star));

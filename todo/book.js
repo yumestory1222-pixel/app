@@ -85,7 +85,7 @@ export function todo(week, rows, cols, panel, today) {
     <div class="pri" role="group" aria-label="우선순위, ${pri.length}개"><h3>우선순위</h3>
     <div class="slots" data-stack="pri" data-cols="${cols}" style="--n:${n}">${pri.map(at).join('')}${pri.length ? '' : '<p class="hint">먼저 할 일을 여기로 끌어 놓으세요</p>'}</div></div>
     <div class="slots" data-stack="" data-cols="${cols}" style="--n:${cols > 1 ? rows : rows - 1 - n}">${list.map(at).join('')}
-    ${pri.length || list.length ? '' : '<p class="hint">위 칸에 할 일을 적으면 여기에 쌓여요</p>'}</div></section>`;
+    ${pri.length || list.length ? '' : `<p class="hint">${store.viewing() ? `Todo 스택에 ${esc(store.viewing())} 스티커가 없어요` : '위 칸에 할 일을 적으면 여기에 쌓여요'}</p>`}</div></section>`;
 }
 export const TOP_COLS = 3;
 export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack(false).length / TOP_COLS) + 1, TOP_COLS, panel, today);   // 끝에 놓을 빈자리 하나는 늘 남김

@@ -39,7 +39,7 @@ function render() {
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');
   $('list').innerHTML = `<section class="box" data-zone="pri" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일을 여기로 끌어 놓으세요</p>'}</section>`
-    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + `<section data-zone="cart" aria-label="장바구니"><h2>장바구니</h2>${store.cart().map(sticker).join('') || '<p>살 것을 여기로 끌어 놓으세요</p>'}</section>`;
+    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || `<p>${store.viewing() ? `${esc(store.viewing())} 스티커가 없어요` : '위 칸에 적으면 여기에 쌓여요'}</p>`}</section>` + `<section data-zone="cart" aria-label="장바구니"><h2>장바구니</h2>${store.cart().map(sticker).join('') || '<p>살 것을 여기로 끌어 놓으세요</p>'}</section>`;
   fresh = null;
 }
 function toast(msg, undo) {
