@@ -8,7 +8,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 #star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
 .chips { order: 0; flex: none; min-height: 0; }
 .chips:empty { display: none; }
-.sheet { flex: 1 0 auto; background: var(--paper); color: var(--ink); border: 7px solid var(--lea); border-radius: 11px; outline: 1px dashed var(--stitch); outline-offset: -4px; padding: 6px 7px 12px; }
+.sheet { position: relative; z-index: 1; flex: 1 0 auto; background: var(--paper); color: var(--ink); border: 7px solid var(--lea); border-radius: 11px; outline: 1px dashed var(--stitch); outline-offset: -4px; padding: 6px 7px 12px; }
 .sheet h2 { margin: 0; padding: 9px 2px 6px; font-size: 13.5px; line-height: 1.2; color: var(--print); }
 .box { border: 2px solid var(--red); border-radius: 6px; padding: 0 5px 6px; margin-top: 4px; background: color-mix(in srgb, var(--red) 5%, transparent); }
 .box h2 { color: var(--red); }
@@ -28,8 +28,8 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 .stk.held .ttl { font-size: calc(18px * var(--ts)); }
 .stk.held .tail { align-self: stretch; }
 .sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }
-/* 카테고리가 많아도 할 일이 보이게 두 줄까지만 */
-.cats { order: 0; flex: none; flex-wrap: wrap; max-height: 76px; overflow-y: auto; }
+/* 카테고리 탭은 종이 위쪽에 */
+.cats { z-index: 2; flex: none; margin: -4px 0 -16px; padding: 0 16px; }   /* 아래 간격 9px + 가죽 7px */
 /* 끌 때 글자가 선택되지 않게. 알림이 떠 있는 동안에는 맨 아래 스티커를 올려 볼 수 있게 */
 main, .toast { user-select: none; -webkit-user-select: none; }
 body.drag, body:has(.toast:not([hidden])) { padding-bottom: 72px; }
