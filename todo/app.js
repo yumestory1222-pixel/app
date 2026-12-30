@@ -24,22 +24,23 @@ let when = null;                                 // 루틴을 적을 때 고른 
 let drag = null, press = null;
 let flipping = false;
 
-const single = matchMedia('(max-width: 760px)');
+const single = matchMedia('(max-width: 760px)');  // 휴대폰: 하루씩
+const above = matchMedia('(max-width: 1040px)');  // 휴대폰과 세로로 든 태블릿: Todo 스택을 다이어리 위에
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const dayName = (date) => { if (!date) return 'Todo 스택'; const d = dayText(date, today); return d.near || d.full; };
 
 /* ---------- 화면 ---------- */
-// 넓은 화면은 Todo 스택이 토요일 옆 칸에, 휴대폰은 다이어리 위에 있음
-const withPanel = () => !single.matches && panel;
+// 넓은 화면은 Todo 스택이 토요일 옆 칸에, 휴대폰과 좁은 태블릿은 다이어리 위에 있음
+const withPanel = () => !above.matches && panel;
 const rowsOf = (wk) => rowsFor(wk, withPanel(), today);
 function paint(which, wk = week, rows = rowsOf(wk)) { $(which).innerHTML = page(which, wk, rows, today, target, withPanel()); }
 function render() {
   if (single.matches) { $('left').innerHTML = ''; $('right').innerHTML = dayPage(day, today, target); } else { paint('left'); paint('right'); }
   if ($('binDlg').open) renderBin();
   $('goToday').textContent = single.matches ? '오늘' : '이번 주';
-  $('todoTop').hidden = !single.matches;
-  $('todoTop').innerHTML = single.matches ? todoTop(week, panel, today) : '';
+  $('todoTop').hidden = !above.matches;
+  $('todoTop').innerHTML = above.matches ? todoTop(week, panel, today) : '';
   const n = store.overdue(today).length;
   $('overdue').hidden = !n;
   $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
@@ -101,6 +102,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') turn(1);
 });
 single.addEventListener('change', render);
+above.addEventListener('change', render);
 
 /* ---------- 바꾸기 + 되돌리기 ---------- */
 function toast(msg, undo = false) {
@@ -371,14 +373,16 @@ $('stage').addEventListener('pointerdown', (e) => {
 function startDrag(x, y) {
   if (!press?.el) return;
   const r = press.el.getBoundingClientRect();
+  // 태블릿: 스택 스티커가 요일 칸보다 넓으므로 칸 너비로 줄여, 손끝이 있는 요일에 붙게 함
+  const w = above.matches && !single.matches ? Math.min(r.width, document.querySelector(live('[data-date]')).clientWidth) : r.width;
   const ghost = document.createElement('div');   // 면마다 글자·꼬리 크기가 달라 원래 면의 class를 물려줌
   ghost.className = `ghost-stk ${press.el.closest('.right') ? 'right' : 'left'}`;
-  ghost.style.cssText = `width:${r.width}px; height:${r.height}px`;
+  ghost.style.cssText = `width:${w}px; height:${r.height}px`;
   ghost.append(press.el.cloneNode(true));
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');
-  drag = { id: press.el.dataset.id, ghost, dx: press.x - r.x, dy: press.y - r.y, w: r.width, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan') };
+  drag = { id: press.el.dataset.id, ghost, dx: (press.x - r.x) * w / r.width, dy: press.y - r.y, w, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan') };
   if (press.touch) navigator.vibrate?.(12);
   dragMove();
   requestAnimationFrame(autoScroll);

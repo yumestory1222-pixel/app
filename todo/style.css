@@ -290,12 +290,12 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
 @media (min-width: 761px) {
   .right .cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .right { --tail: calc(42px * var(--fs)); }
-  .todo { border-left: 1px solid var(--line); padding-left: 5px; }
+  .cols .todo { border-left: 1px solid var(--line); padding-left: 5px; }
   .right .ttl { font-size: calc(18.5px * var(--ts)); } .right .ttl.long { font-size: calc(16.5px * var(--ts)); }
   .right .stk .tail { font-size: calc(18px * var(--ts)); }
 }
 /* 책이 좁으면 TODO·루틴 버튼을 위아래로 */
-@media (min-width: 761px) and (max-width: 1340px) {
+@media (min-width: 1041px) and (max-width: 1340px) {
   .todo h2 { flex-direction: column; align-items: stretch; justify-content: flex-end; }
   .todo h2 button { justify-content: center; padding: 0 2px; min-height: 30px; }
 }
@@ -304,6 +304,30 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
 .steps li { margin-bottom: 5px; }
 .steps a { font-weight: 700; color: var(--acc); }
 @media (hover: none), (max-width: 760px) { .desktop { display: none; } }
+/* 휴대폰과 세로로 든 태블릿: Todo 스택은 다이어리 위에 세 칸으로 */
+@media (max-width: 1040px) {
+  .todotop .stk .txt { padding: 0 2px 0 5px; }
+  .todotop .ttl { font-size: calc(16.5px * var(--ts)); } .todotop .ttl.long { font-size: calc(14.5px * var(--ts)); }
+  .todotop .stk .tail { font-size: calc(16.5px * var(--ts)); }
+  .todotop { --row: calc(44px * var(--grow)); background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 1px 2px #0003, 0 4px 10px #0000001f; touch-action: pan-y; }
+  .todotop h2 { height: 46px; padding: 0 0 6px 3px; gap: 6px; }
+  .todotop h2 button { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+  .todotop .pri { margin-bottom: 8px; }
+  .todotop .pri::before { inset: 0 -2px -3px; }
+  .todotop .pri h3 { height: 28px; padding: 0 0 5px 6px; }
+  .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
+}
+/* 세로로 든 태블릿: 한 주를 다 보여 주되, 요일 칸이 좁으니 색 꼬리와 글씨를 조금 줄임 */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .right .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .left, .right, .todotop { --tail: calc(38px * var(--fs)); }
+  .book .stk .txt { padding: 0 2px 0 6px; }
+  .book .ttl { font-size: calc(17px * var(--ts)); } .book .ttl.long { font-size: calc(15.5px * var(--ts)); }
+  .book .stk .tail { font-size: calc(16.5px * var(--ts)); }
+  .hold .stk { --tail: calc(26px * var(--fs)); }
+  .todotop { --tail: calc(56px * var(--fs)); padding: 0 8px 4px; margin-bottom: 14px; }
+  .todotop .ttl, .todotop .ttl.long { font-size: calc(17px * var(--ts)); }
+}
 /* 휴대폰: 하루씩, Todo 스택은 다이어리 위에 세 칸으로 */
 @media (max-width: 760px) {
   :root { --row: calc(46px * var(--grow)); --head: 88px; --pt: 11px; --px: 11px; --pb: 11px; --tail: calc(36px * var(--fs)); }
@@ -333,19 +357,9 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 하루씩 보이므로 늘 표시 */
   .hours i { left: 6px; font-size: 9px; }
   .stk { right: 3px; }
-  .todotop .stk .txt { padding: 0 2px 0 5px; }
-  .todotop .ttl { font-size: calc(16.5px * var(--ts)); } .todotop .ttl.long { font-size: calc(14.5px * var(--ts)); }
   .page.right { --tail: calc(56px * var(--fs)); }
   .stk small { font-size: calc(12.5px * var(--ts)); }
-  .todotop .stk .tail { font-size: calc(16.5px * var(--ts)); }
   .leaf, .leaf.fwd, .leaf.back { left: var(--px); right: var(--px); width: auto; transform-origin: 0 50%; }
-  .todotop { --row: calc(44px * var(--grow)); background: var(--paper); border-radius: 8px; padding: 0 5px 2px; margin-bottom: 10px; box-shadow: 0 1px 2px #0003, 0 4px 10px #0000001f; touch-action: pan-y; }
-  .todotop h2 { height: 46px; padding: 0 0 6px 3px; gap: 6px; }
-  .todotop h2 button { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
-  .todotop .pri { margin-bottom: 8px; }
-  .todotop .pri::before { inset: 0 -2px -3px; }
-  .todotop .pri h3 { height: 28px; padding: 0 0 5px 6px; }
-  .todotop .stk, .todotop .dropmark { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 3px); }
 }
 /* 아주 좁은 휴대폰: 버튼 일곱 개가 한 줄에 들어가게 */
 @media (max-width: 360px) {

@@ -76,7 +76,7 @@ function routinePanel(week, rows, cols, today) {
 }
 /** 우선순위 칸의 줄 수. 끝에 놓을 빈자리 하나는 늘 남김 */
 const priRows = (cols) => (cols > 1 ? Math.floor(store.stack(true).length / cols) + 1 : Math.max(3, store.stack(true).length + 1));
-/** Todo 스택. 맨 위에 빨간 테두리의 우선순위 칸. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰에서 다이어리 위에 놓을 때) */
+/** Todo 스택. 맨 위에 빨간 테두리의 우선순위 칸. cols가 1보다 크면 옆으로 먼저 채움 (휴대폰·태블릿에서 다이어리 위에 놓을 때) */
 export function todo(week, rows, cols, panel, today) {
   if (panel === 'routine') return routinePanel(week, rows, cols, today);
   const pri = store.stack(true), list = store.stack(false), n = priRows(cols);
@@ -109,7 +109,7 @@ export function page(side, week, rows, today, target, withTodo) {
   if (side === 'left') cols = [0, 1, 2].map((i) => col(i)).join('');
   else {
     const each = (rows - 1) / 2;
-    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${todo(week, rows, 1, withTodo, today)}`;
+    cols = `${col(3)}${col(4)}<div class="weekend">${col(5, each)}${col(6, each, 'inline')}</div>${withTodo ? todo(week, rows, 1, withTodo, today) : ''}`;
   }
   const thu = fromKey(addDays(week, 3));          // 달·해가 바뀌는 주는 목요일 기준 (주차와 같은 기준)
   const foot = side === 'left'
