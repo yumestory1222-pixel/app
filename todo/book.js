@@ -63,7 +63,7 @@ const hours = (rows) => Array.from({ length: Math.min(rows, LAST_HOUR - FIRST_HO
 function tabs(week, on, today) {
   const left = store.leftToday(today);
   const tab = (id, text) => `<button data-panel="${id}" aria-pressed="${id === on}">${text}</button>`;
-  return `<h2>${tab('todo', `TODO <span>${weekNo(week)}주</span>`)}${tab('routine', `루틴${left ? ` <b aria-label="오늘 남은 루틴 ${left}개">${left}</b>` : ''}`)}</h2>`;
+  return `<h2><span class="switch">${tab('todo', `TODO <span>${weekNo(week)}주</span>`)}${tab('routine', `루틴${left ? ` <b aria-label="오늘 남은 루틴 ${left}개">${left}</b>` : ''}`)}</span></h2>`;
 }
 /** 루틴 스택의 줄: 제목(매일·매주·매년)과 루틴 */
 const routineRows = () => Object.entries(store.FREQ).flatMap(([freq, name]) => { const l = store.routines(freq); return l.length ? [name, ...l] : []; });
