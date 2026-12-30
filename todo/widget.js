@@ -19,9 +19,10 @@ const starOn = () => $('star').getAttribute('aria-pressed') === 'true';
 
 function sticker(t) {
   const bits = [t.time != null && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean).join(' ');
-  return `<div class="stk${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
+  const label = !t.cart ? '끝냄으로 표시' : t.doneAt ? '아직 안 산 것으로 되돌리기' : '샀다고 표시하기';
+  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}${t.id === fresh ? ' new' : ''}" data-id="${t.id}" style="--c:${hexOf(t.color)}">
     <button class="txt"><span><span class="ttl">${titleHtml(t)}</span>${bits ? ` <small>${esc(bits)}</small>` : ''}</span></button>
-    <button class="tail" aria-label="${esc(t.title)}, 끝냄으로 표시" title="끝냄으로 표시"></button></div>`;
+    <button class="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${t.cart && t.doneAt ? '✓' : ''}</button></div>`;
 }
 function render() {
   const { leather, paper, size, font, color, quick } = store.state.settings, root = document.documentElement;
@@ -34,7 +35,7 @@ function render() {
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');
   $('list').innerHTML = `<section class="box" data-zone="pri" aria-label="우선순위"><h2>우선순위</h2>${pri.map(sticker).join('') || '<p>먼저 할 일을 여기로 끌어 놓으세요</p>'}</section>`
-    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + part('wait', '오늘 일정대기', store.waiting(today));
+    + part('day', '오늘 할 일', now) + `<section data-zone="todo" aria-label="TODO"><h2>TODO</h2>${list.map(sticker).join('') || '<p>위 칸에 적으면 여기에 쌓여요</p>'}</section>` + `<section data-zone="cart" aria-label="장바구니"><h2>장바구니</h2>${store.cart().map(sticker).join('') || '<p>살 것을 여기로 끌어 놓으세요</p>'}</section>`;
   fresh = null;
 }
 function toast(msg, undo) {
@@ -112,7 +113,8 @@ $('list').onclick = (e) => {
   if (e.target.closest('.txt')) return openEdit(store.get(id));
   change(() => {
     const t = store.get(id);
-    if (t && !t.doneAt) store.complete(t, today, nowMin(), today);
+    if (t?.cart) store.buy(t);
+    else if (t && !t.doneAt) store.complete(t, today, nowMin(), today);
   });
 };
 
@@ -151,7 +153,7 @@ function moveDrag() {
   const before = others.find((n) => { const r = n.getBoundingClientRect(); return mid < r.top + r.height / 2; });
   drag.drop = { zone: zone.dataset.zone, from: el.closest('[data-zone]').dataset.zone, index: before ? others.indexOf(before) : others.length };
   zone.classList.add('over');
-  if (zone.dataset.zone !== 'pri' && zone.dataset.zone !== 'todo') return;   // 오늘·일정대기는 순서를 고르지 않음
+  if (zone.dataset.zone === 'day') return;       // 오늘 할 일은 순서를 고르지 않음
   const line = document.createElement('div');
   line.className = 'dropline';
   if (before) before.before(line); else zone.append(line);
@@ -183,14 +185,14 @@ function endDrag(commit) {
     return `“${short(t.title)}” 삭제했어요`;
   });
   if (!commit || !drop) return;
-  const { zone, from, index } = drop, ordered = zone === 'pri' || zone === 'todo';
-  if (zone === from && !ordered) return;
+  const { zone, from, index } = drop;
+  if (zone === from && zone === 'day') return;
   change(() => {
     const t = store.get(el.dataset.id);
-    if (!t || t.doneAt) return;
-    if (ordered) store.toStack(t, index, zone === 'pri');
-    else if (zone === 'day') store.stick(t, today);
-    else store.hold(t, today);
+    if (!t || (t.doneAt && !t.cart)) return;
+    if (zone === 'day') store.stick(t, today);
+    else if (zone === 'cart') store.toCart(t, index);
+    else store.toStack(t, index, zone === 'pri');
   });
 }
 document.addEventListener('pointermove', (e) => {

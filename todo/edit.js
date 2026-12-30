@@ -31,7 +31,7 @@ const HTML = `
       <label>태그<input name="tag" maxlength="20" placeholder="업무"></label>
       <label>메모<textarea name="note" rows="3" maxlength="5000"></textarea></label>
       <label class="check"><input name="star" type="checkbox">중요한 일 (스택에서는 우선순위 칸)</label>
-      <p class="muted">날짜를 비우면 Todo 스택으로 돌아가요. 시각, 반복, 완료 표시는 지워져요.</p>
+      <p class="muted" id="editHint"></p>
       <div class="dlgbtns">
         <button type="button" id="delTask" class="danger">삭제</button>
         <button type="button" class="ghost" data-close>취소</button>
@@ -90,6 +90,7 @@ export function editor(change) {
     f.note.value = t.note;
     f.star.checked = t.star;
     f.url.value = t.url || '';
+    $('editHint').textContent = t.cart ? '날짜를 넣으면 장바구니에서 그 날 일정으로 옮겨요.' : '날짜를 비우면 Todo 스택으로 돌아가요. 시각, 반복, 완료 표시는 지워져요.';
     $('linkMsg').textContent = '';
     renderColors();
     renderLinks();
