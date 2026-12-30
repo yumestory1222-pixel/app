@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { ALL, catPills, colorGrid, editor, fillCats, swatches } from './edit.js';
+import { ALL, catPills, colorGrid, editor, fillCats, swatches, tabDrag } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -319,6 +319,7 @@ $('allColors').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) { $('colorDlg').close(); useColor(b.dataset.color); }
 };
+tabDrag($('cats'), (names) => change(() => { store.orderCats(names); }));
 $('cats').onclick = (e) => {
   if (e.target.closest('[data-cats]')) { fillCat(); return $('catDlg').showModal(); }
   const b = e.target.closest('[data-cat]');

@@ -9,6 +9,72 @@ const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
 export const ALL = [...PALETTE.keys()];
 /** 종이 위쪽의 카테고리 탭들. 누르면 그 카테고리만 보임. 맨 왼쪽은 전체 */
 export const catPills = (cur) => `<button type="button" class="cat all" data-cat="" aria-pressed="${!cur}">전체</button>` + store.state.cats.map((c) => `<button type="button" class="cat" style="--c:${hexOf(c.color)}" data-cat="${esc(c.name)}" aria-pressed="${c.name === cur}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('');
+/** 카테고리 탭을 끌어 순서를 바꿈 (마우스: 바로, 손가락: 길게 눌러서). 전체와 + 탭은 제자리. 놓으면 done(이름들) */
+export function tabDrag(box, done) {
+  let p = null, moved = false;
+  const tabs = () => [...box.querySelectorAll('[data-cat]:not(.all)')];
+  const mid = (t) => t.offsetLeft + t.offsetWidth / 2;
+  const start = () => {
+    p.dx = p.x - p.tab.getBoundingClientRect().left;
+    p.was = tabs();
+    p.on = true;
+    p.tab.classList.add('lift');
+    try { box.setPointerCapture(p.id); } catch { /* 그 사이 손을 뗀 경우 */ }
+    move();
+    requestAnimationFrame(edge);
+  };
+  const move = () => {
+    if (!p.tab.isConnected) { p = null; return; }              // 끄는 사이 다른 기기의 내용으로 다시 그려짐
+    const { tab } = p, w = tab.offsetWidth, all = tabs(), last = all.at(-1);
+    const x = Math.max(all[0].offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, p.x - p.dx - box.getBoundingClientRect().left + box.scrollLeft));
+    for (let i = all.indexOf(tab); i > 0 && x + w / 2 < mid(all[i - 1]); i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
+    for (let i = all.indexOf(tab); i < all.length - 1 && x + w / 2 > mid(all[i + 1]); i++) tab.before(all[i + 1]);
+    tab.style.transform = `translateX(${x - tab.offsetLeft}px)`;
+  };
+  const edge = () => {                           // 탭이 많을 때 양 끝에 대면 옆으로 밀림
+    if (!p?.on) return;
+    const r = box.getBoundingClientRect(), v = p.x < r.left + 30 ? -6 : p.x > r.right - 60 ? 6 : 0;
+    if (v && moved) { box.scrollLeft += v; move(); }
+    requestAnimationFrame(edge);
+  };
+  const end = (commit) => {
+    if (!p) return;
+    const { tab, was, on } = p;
+    clearTimeout(p.timer);
+    p = null;
+    if (!on) return;
+    tab.classList.remove('lift');
+    tab.style.transform = '';
+    if (!commit) return box.querySelector('.all').after(...was);
+    setTimeout(() => { moved = false; });        // 놓은 직후의 클릭은 무시
+    const now = tabs();
+    if (now.some((t, i) => t !== was[i])) done(now.map((t) => t.dataset.cat));
+  };
+  box.addEventListener('pointerdown', (e) => {
+    const tab = e.target.closest('[data-cat]:not(.all)');
+    if (!tab || e.button || p || !e.isPrimary) return;
+    moved = false;
+    p = { tab, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, touch: e.pointerType === 'touch', on: false };
+    if (p.touch) p.timer = setTimeout(start, 230);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!p || e.pointerId !== p.id) return;
+    const far = Math.hypot(e.clientX - p.x0, e.clientY - p.y);
+    if (p.on) { p.x = e.clientX; moved ||= far > 5; return move(); }
+    if (far < (p.touch ? 9 : 5)) return;
+    if (p.touch) return end(false);              // 길게 누르기 전에 움직이면 옆으로 밀어 보기
+    moved = true;
+    start();
+    p.x = e.clientX;
+    move();
+  });
+  document.addEventListener('pointerup', (e) => { if (e.pointerId === p?.id) end(true); });
+  document.addEventListener('pointercancel', (e) => { if (e.pointerId === p?.id) end(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && p?.on) { e.preventDefault(); end(false); } });
+  box.addEventListener('touchmove', (e) => { if (p?.on) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', (e) => { if (p?.touch) e.preventDefault(); });
+  box.addEventListener('click', (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
 /** 수정 창의 카테고리 목록을 채움. 카테고리로 등록하지 않은 태그가 있으면 그대로 둘 수 있게 함 */
 export function fillCats(select, tag = '') {
   const names = store.state.cats.map((c) => c.name);

@@ -97,6 +97,8 @@ button.cat.more { --c: #fbf8ef; position: sticky; right: 0; z-index: 1; flex: no
 button.cat.more span { display: inline; }
 button.cat:hover { height: 43px; }
 button.cat[aria-pressed=true] { height: 47px; font-weight: 700; border: solid var(--ink); border-width: 2px 2px 0; }
+button.cat { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button.cat.lift { z-index: 2; position: relative; height: 47px; cursor: grabbing; box-shadow: 0 3px 10px #0006; }   /* 끄는 중 */
 button.cat:focus-visible { outline: 3px solid var(--acc); outline-offset: -4px; }
 .linkrow.cat { grid-template-columns: minmax(0, 1fr) auto; }
 #catList { max-height: 30vh; overflow: auto; }

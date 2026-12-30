@@ -2,7 +2,7 @@
 import { dayText, durText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { catPills, editor } from './edit.js';
+import { catPills, editor, tabDrag } from './edit.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -94,6 +94,7 @@ $('swatches').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) { cat = ''; change(() => { store.pickColor(b.dataset.color); return ''; }); $('q').focus(); }
 };
+tabDrag($('cats'), (names) => change(() => { store.orderCats(names); }));
 $('cats').onclick = (e) => {
   const b = e.target.closest('[data-cat]');
   if (b) { cat = b.dataset.cat; render(); $('q').focus(); }

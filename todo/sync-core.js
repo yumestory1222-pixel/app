@@ -7,6 +7,8 @@ const PLAIN = lookOf({});                        // 아무것도 안 바꾼 꾸�
 
 const binMap = (bin) => Object.fromEntries(bin.map((b) => [`${b.kind}:${b.item.id}`, b]));
 
+const catKey = (name) => (/^\d+$/.test(name) ? `#${name}` : name);   // 숫자뿐인 이름은 객체에서 맨 앞으로 가 버려 순서가 깨짐
+
 /** 상태 → Map(이름 → 값) */
 export function itemsOf(state) {
   const m = new Map();
@@ -15,7 +17,7 @@ export function itemsOf(state) {
   const order = [...state.tasks.filter((t) => !t.date), ...state.routines].map((x) => x.id);
   if (order.length) m.set('order', order);
   if (state.links.length) m.set('links', Object.fromEntries(state.links.map((l) => [l.word, l.url])));
-  if (state.cats.length) m.set('cats', Object.fromEntries(state.cats.map((c) => [c.name, c.color])));
+  if (state.cats.length) m.set('cats', Object.fromEntries(state.cats.map((c) => [catKey(c.name), c.color])));
   m.set('bin', binMap(state.bin));
   m.set('look', state.settings);
   return m;
@@ -30,7 +32,7 @@ export function stateOf(items) {
     tasks: [...tasks.filter((t) => !t.date).sort(byOrder), ...tasks.filter((t) => t.date).sort((a, b) => (a.id < b.id ? -1 : 1))],
     routines: pick('r:').sort(byOrder),
     links: Object.entries(items.get('links') || {}).map(([word, url]) => ({ word, url })),
-    cats: Object.entries(items.get('cats') || {}).map(([name, color]) => ({ name, color })),
+    cats: Object.entries(items.get('cats') || {}).map(([name, color]) => ({ name: name.replace(/^#/, ''), color })),
     bin: cleanBin(Object.values(items.get('bin') || {})),
     settings: items.get('look') || PLAIN,
   };
@@ -40,6 +42,7 @@ export function cleanItem(key, json) {
   let v;
   try { v = JSON.parse(json); } catch { return undefined; }
   if (key === 'order') return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : undefined;
+  if (key === 'cats' && v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).map(([k, c]) => [catKey(k), c]));
   if (key === 'links' || key === 'cats') return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
   if (key === 'bin') return v && typeof v === 'object' ? binMap(cleanBin(Object.values(v))) : undefined;
   if (key === 'look') return v && typeof v === 'object' ? lookOf(v) : undefined;
@@ -62,6 +65,10 @@ export function merge(key, base, mine, theirs) {
     const local = key.startsWith('t:') && PLACE.includes(k) ? moved : !same(mine[k], base[k]);
     const v = (local ? mine : theirs)[k];
     if (v !== undefined) out[k] = v;
+  }
+  if (key === 'cats') {                                        // 이 기기에서 탭 순서를 바꿨으면 그 순서로
+    const shared = (a, b) => Object.keys(a).filter((k) => k in b);
+    if (!same(shared(mine, base), shared(base, mine))) return Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(out)])].filter((k) => k in out).map((k) => [k, out[k]]));
   }
   return out;
 }
