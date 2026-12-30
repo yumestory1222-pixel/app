@@ -713,8 +713,8 @@ $('emptyBin').onclick = () => {
 };
 document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 
-/* ---------- 꾸미기: 가죽색·종이색·글씨 크기·글꼴 ---------- */
-/** 가죽색·종이색: 고르면 <html>의 data 속성이 바뀌고 나머지는 style.css가 처리 */
+/* ---------- 꾸미기: 커버색·종이색·글씨 크기·글꼴 ---------- */
+/** 커버색·종이색: 고르면 <html>의 data 속성이 바뀌고 나머지는 style.css가 처리 */
 const LOOKS = { leather: store.LEATHERS, paper: store.PAPERS };
 function applyColors() {
   for (const [kind, names] of Object.entries(LOOKS)) {
@@ -823,7 +823,7 @@ function renderSync() {
     off: '같은 구글 계정으로 로그인한 기기끼리 할 일이 자동으로 맞춰져요. 이 기기에 있던 할 일은 지워지지 않고 합쳐져요.',
     login: '로그인이 풀려서 연동이 멈췄어요. 다시 로그인해 주세요. 할 일은 이 기기에 그대로 있어요.',
     wait: `${email} 계정과 맞추고 있어요…`,
-    ok: `${email} 계정으로 연동 중이에요. 바꾸면 바로 다른 기기에도 나타나요. 가죽색·종이색·글꼴·글씨 크기도 함께 맞춰져요.`,
+    ok: `${email} 계정으로 연동 중이에요. 바꾸면 바로 다른 기기에도 나타나요. 커버색·종이색·글꼴·글씨 크기도 함께 맞춰져요.`,
     offline: `${email} 계정으로 연동 중이에요. 지금은 인터넷이 끊겨서, 다시 연결되면 맞출게요.`,
     error: text,
   }[kind];

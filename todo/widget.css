@@ -2,15 +2,14 @@
 :root { --tail: calc(46px * var(--fs)); }
 body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; padding: 12px; color: var(--acc); }
 .writer input { font-size: calc(19px * var(--fk)); }
-.writer .tail { width: 40px; }
 .under { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
-#star { color: var(--red); border-color: var(--red); }
+#star { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
 #star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
 .chips { order: 0; flex: none; min-height: 0; }
 .chips:empty { display: none; }
-.sheet { position: relative; z-index: 1; flex: 1 0 auto; background: var(--paper); color: var(--ink); border: 7px solid var(--lea); border-radius: 11px; outline: 1px dashed var(--stitch); outline-offset: -4px; padding: 6px 7px 12px; }
+.sheet { position: relative; z-index: 1; flex: 1 0 auto; background: var(--paper); color: var(--ink); border: 6px solid var(--lea); border-radius: 22px; padding: 6px 8px 12px; }
 .sheet h2 { margin: 0; padding: 9px 2px 6px; font-size: 13.5px; line-height: 1.2; color: var(--print); }
-.box { border: 2px solid var(--red); border-radius: 6px; padding: 0 5px 6px; margin-top: 4px; background: color-mix(in srgb, var(--red) 5%, transparent); }
+.box { border: 2px solid var(--red); border-radius: 14px; padding: 0 6px 6px; margin-top: 4px; background: color-mix(in srgb, var(--red) 5%, transparent); }
 .box h2 { color: var(--red); }
 .sheet .stk { position: relative; inset: auto; height: auto; min-height: 38px; margin-bottom: 4px; }
 .sheet .stk .txt { align-self: stretch; padding: 5px 8px; line-height: 1.2; }
@@ -19,19 +18,19 @@ body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; paddi
 .sheet .stk.new { animation: pop .25s ease-out; }
 @keyframes pop { from { transform: translateY(-10px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet .stk.new { animation: none; } }
-[data-zone] { border-radius: 6px; }
-.over { outline: 2px dashed #1d5fae; outline-offset: 1px; }
+[data-zone] { border-radius: 14px; }
+.over { outline: 2px solid var(--blue); outline-offset: 1px; }
 .dropline { position: relative; height: 0; }
-.dropline::after { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; border-radius: 2px; background: #1d5fae; z-index: 3; }
-.stk.held { color: var(--ink); position: fixed; left: 0; top: 0; z-index: 60; min-height: 38px; pointer-events: none; box-shadow: 0 10px 22px #0006; }
+.dropline::after { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; border-radius: 2px; background: var(--blue); z-index: 3; }
+.stk.held { color: var(--ink); position: fixed; left: 0; top: 0; z-index: 60; min-height: 38px; pointer-events: none; box-shadow: 0 14px 34px #0000004d; }
 .stk.held .txt { align-self: stretch; padding: 5px 8px; line-height: 1.2; }
 .stk.held .ttl { font-size: calc(18px * var(--ts)); }
 .stk.held .tail { align-self: stretch; }
 .sheet p { margin: 0; padding: 4px 3px 6px; font-size: 13.5px; line-height: 1.4; color: var(--print); }
 /* 카테고리 탭은 종이 위쪽에 */
-.cats { z-index: 2; flex: none; margin: -4px 0 -16px; padding: 0 16px; }   /* 아래 간격 9px + 가죽 7px */
+.cats { z-index: 2; flex: none; margin: -4px 0 -15px; padding: 0 20px; }   /* 아래 간격 9px + 커버 6px */
 /* 끌 때 글자가 선택되지 않게. 알림이 떠 있는 동안에는 맨 아래 스티커를 올려 볼 수 있게 */
 main, .toast { user-select: none; -webkit-user-select: none; }
 body.drag, body:has(.toast:not([hidden])) { padding-bottom: 72px; }
 /* 창이 작아도 저장 버튼이 늘 보이게 */
-#editDlg .dlgbtns { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 14px; background: #f7f5ee; border-top: 1px solid #d9d6cc; }
+#editDlg .dlgbtns { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); margin: 0 -18px -18px; padding: 10px 18px 14px; background: var(--sheet); box-shadow: 0 -.5px var(--hair); }
