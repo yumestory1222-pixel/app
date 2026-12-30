@@ -20,6 +20,8 @@ export const swatches = (list, cur, namesOf = () => []) => list.map((c) => {
   const names = namesOf(c), by = esc(names.join(', '));
   return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span>${esc(names[0])}${names[1] ? `+${names.length - 1}` : ''}</span>`}</button>`;
 }).join('');
+/** 모든 색. 카테고리가 쓰는 색에는 그 이름을 적음 */
+export const colorGrid = (cur) => swatches(ALL, cur, (c) => store.state.cats.filter((x) => x.color === c).map((x) => x.name));
 
 const HTML = `
   <dialog id="editDlg" aria-labelledby="editTitle">
@@ -58,7 +60,7 @@ export function editor(change) {
   const dlg = $('editDlg'), f = $('editForm').elements;
   let id = null, color = '';
   let links = [];                                // 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만
-  const renderColors = () => { $('editColors').innerHTML = swatches(ALL, color); $('editColors').hidden = !!store.catOf({ tag: f.tag.value }); };   // 카테고리에 넣으면 그 색을 씀
+  const renderColors = () => { $('editColors').innerHTML = colorGrid(color); $('editColors').hidden = !!store.catOf({ tag: f.tag.value }); };   // 카테고리에 넣으면 그 색을 씀
   f.tag.addEventListener('change', renderColors);
   const renderLinks = () => {
     $('linkList').innerHTML = links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${f.title.value.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');

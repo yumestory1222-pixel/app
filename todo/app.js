@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { ALL, catPills, editor, fillCats, swatches } from './edit.js';
+import { ALL, catPills, colorGrid, editor, fillCats, swatches } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -310,7 +310,7 @@ const coarse = matchMedia('(pointer: coarse)');
 function reveal(it) { if (it && !store.seen(it)) cat = store.catOf(it)?.name ?? ''; }
 function useColor(c) { cat = ''; store.pickColor(c); store.save(); render(); $('q').focus(); }
 function openPalette() {
-  $('allColors').innerHTML = swatches(ALL, store.state.settings.color);
+  $('allColors').innerHTML = colorGrid(store.state.settings.color);
   $('colorDlg').showModal();
   $('allColors').querySelector('[aria-pressed=true]').focus();
 }
@@ -606,7 +606,7 @@ function renderCats() {
   const all = [...store.state.tasks, ...store.state.routines];
   $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}"></i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
     <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 고치기">고치기</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
-  $('catColors').innerHTML = swatches(ALL, catColor, (c) => store.state.cats.filter((x) => x.color === c).map((x) => x.name));
+  $('catColors').innerHTML = colorGrid(catColor);
   $('saveCat').textContent = catWas ? '저장' : '추가';
 }
 function fillCat(c) {
@@ -643,7 +643,7 @@ $('catForm').onclick = (e) => {
 /* ---------- 루틴 수정 창 ---------- */
 let editWhen = null;
 const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
-const renderRoutineColors = () => { $('routineColors').innerHTML = swatches(ALL, editColor); $('routineColors').hidden = !!store.catOf({ tag: $('routineForm').elements.tag.value }); };
+const renderRoutineColors = () => { $('routineColors').innerHTML = colorGrid(editColor); $('routineColors').hidden = !!store.catOf({ tag: $('routineForm').elements.tag.value }); };
 $('routineForm').elements.tag.onchange = renderRoutineColors;
 function openRoutine(r) {
   editing = r.id;
