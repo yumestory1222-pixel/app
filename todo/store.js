@@ -1,7 +1,7 @@
 // 할 일 저장(localStorage)과 조작. 화면과는 무관합니다.
 // 루틴은 스티커가 아니라 틀(state.routines)이고, 붙이거나 끝낼 때마다 스티커가 하나씩 생깁니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
-// wait면 그 날 일정에 아직 안 붙이고, 다이어리 아래 그 날의 일정대기 칸 row번째 줄에 둔 스티커입니다.
+// cart면 다이어리 아래 장바구니에 담은 것(날짜 없음, 배열 순서 = 담은 순서). doneAt이 있으면 산 것입니다.
 import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
 import { fontOf } from './fonts.js';
 import { addDays, isKey, monday, toKey, weekday } from './dates.js';
@@ -37,11 +37,11 @@ function cleanLinks(links, title, max = 20) {
   return [...map].slice(-max).map(([word, url]) => ({ word, url }));
 }
 
-/** 예전에는 일정대기 칸이 날짜 없이 가로 6칸이었음. 그때 둔 스티커는 놓였던 자리의 요일(월~토)을 이번 주 날짜로 바꿈 */
+/** 예전 일정대기 칸(wait)에 둔 스티커는 그 날 일정으로. 날짜 없이 가로 6칸이던 때 둔 것은 놓였던 자리의 요일(월~토)로 */
 function dated(t) {
-  if (t?.wait !== true || t.date || t.doneAt) return t;
+  if (t?.wait !== true || t.doneAt) return t;
   const today = toKey(new Date()), cell = int(t.row, 0, 200);
-  return { ...t, date: cell == null ? today : addDays(monday(today), cell % 6), row: cell == null ? null : Math.floor(cell / 6) };
+  return { ...t, date: t.date || (cell == null ? today : addDays(monday(today), cell % 6)), row: null };   // 줄은 빈 곳으로
 }
 
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
@@ -52,7 +52,8 @@ function clean(t) {
   const name = t.title.trim().slice(0, 300), words = cleanLinks(t.links, name);
   const url = (typeof t.url === 'string' && urlOf(t.url)) || words.find((l) => l.word === name)?.url;   // 예전에 할 일 전체에 단 링크는 스티커 링크로
   const doneAt = Number.isFinite(t.doneAt) && t.doneAt > 0 && t.doneAt < 8e15 ? t.doneAt : null;
-  const date = isKey(t.date) ? t.date : doneAt ? toKey(new Date(doneAt)) : null, wait = !!date && !doneAt && t.wait === true;
+  const cart = t.cart === true && !isKey(t.date);
+  const date = isKey(t.date) ? t.date : doneAt && !cart ? toKey(new Date(doneAt)) : null;
   return {
     id: typeof t.id === 'string' && /^[\w-]{1,40}$/.test(t.id) ? t.id : newId(),
     title: name,
@@ -60,7 +61,8 @@ function clean(t) {
     ...(url && { url }),                                       // 스티커 링크. 없으면 항목도 없음
     note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
     color: colorId(t.color) || DEFAULT_COLOR,
-    date, wait,
+    ...(cart && { cart }),                                     // 장바구니에 담은 것만 항목이 있음
+    date, wait: false,                                         // wait는 쓰지 않지만, 없애면 연동에서 모든 스티커가 바뀐 것으로 보임
     row: date ? int(t.row, 0, 200) : null,
     time: date ? int(t.time, 0, 1439) : null,
     dur: int(t.dur, 1, 1440),
@@ -116,8 +118,8 @@ export function sanitize(data) {
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
 const whenOf = (t) => (t.doneAt ? minOf(t.doneAt) : t.time);
 function freeRow(tasks, task) {
-  const used = new Set(tasks.filter((t) => t !== task && t.date === task.date && t.wait === task.wait && t.row != null).map((t) => t.row));
-  let r = !task.wait && !half(task.date) && (whenOf(task) ?? 0) >= 780 ? PM_ROW : 0;
+  const used = new Set(tasks.filter((t) => t !== task && t.date === task.date && t.row != null).map((t) => t.row));
+  let r = !half(task.date) && (whenOf(task) ?? 0) >= 780 ? PM_ROW : 0;
   while (used.has(r)) r++;
   return r;
 }
@@ -125,7 +127,7 @@ function freeRow(tasks, task) {
 function settle(tasks) {
   const used = new Set();
   for (const t of tasks) {
-    const k = `${t.date}/${t.wait}/${t.row}`;
+    const k = `${t.date}/${t.row}`;
     if (!t.date || t.row == null) continue;
     if (used.has(k)) t.row = null; else used.add(k);
   }
@@ -137,7 +139,7 @@ export function load() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { /* 깨진 값이면 빈 상태로 */ }
   state = sanitize(data) || sanitize({ tasks: [] });
-  if (Array.isArray(data?.tasks) && data.tasks.some((t) => dated(t) !== t)) save();   // 옮긴 날짜가 다음 주에 또 바뀌지 않게
+  if (Array.isArray(data?.tasks) && data.tasks.some((t) => dated(t) !== t)) save();   // 옮긴 자리가 다음에 또 바뀌지 않게
 }
 export function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { return false; }
@@ -166,31 +168,42 @@ export function saveLink(word, url, was = word) {
 export function removeLink(word) { state.links = state.links.filter((l) => l.word !== word); }
 export const get = (id) => state.tasks.find((t) => t.id === id);
 /** Todo 스택. star를 주면 우선순위 칸(true)이나 나머지(false)만. 우선순위 칸 = 중요한 일 */
-export const stack = (star) => state.tasks.filter((t) => !t.date && (star == null || t.star === star));
+export const stack = (star) => state.tasks.filter((t) => !t.date && !t.cart && (star == null || t.star === star));
 /** 그 날 일정에 붙인 스티커 */
-export const day = (date) => state.tasks.filter((t) => t.date === date && !t.wait);
-/** 그 날의 일정대기 칸에 둔 스티커 */
-export const waiting = (date) => state.tasks.filter((t) => t.date === date && t.wait).sort((a, b) => a.row - b.row);
+export const day = (date) => state.tasks.filter((t) => t.date === date);
+/** 장바구니에 담은 것 */
+export const cart = () => state.tasks.filter((t) => t.cart);
 export const overdue = (today) => state.tasks.filter((t) => t.date && t.date < today && !t.doneAt);
 
 const UNDATED = { date: null, row: null, time: null, repeat: '', doneAt: null, routine: null, slot: null };
 /** 스택의 index번째로. star로 우선순위 칸과 나머지를 오감. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
 export function toStack(task, index, star = task.star) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { star, ...UNDATED, wait: false });
-  const before = stack(star)[index];
-  if (before) state.tasks.splice(state.tasks.indexOf(before), 0, task);
-  else state.tasks.push(task);
+  Object.assign(task, { star, ...UNDATED });
+  delete task.cart;
+  insert(task, stack(star)[index]);
+}
+/** 장바구니의 index번째로. 담긴 것의 순서만 바꿀 때는 산 표시를 남김 */
+export function toCart(task, index = Infinity) {
+  state.tasks = state.tasks.filter((t) => t !== task);
+  Object.assign(task, { ...UNDATED, doneAt: task.cart ? task.doneAt : null, cart: true });
+  insert(task, cart()[index]);
+}
+const insert = (task, before) => state.tasks.splice(before ? state.tasks.indexOf(before) : state.tasks.length, 0, task);
+/** 샀음 ↔ 아직 안 샀음 */
+export function buy(task) { task.doneAt = task.doneAt ? null : Date.now(); }
+/** 산 것을 장바구니에서 치움. 한꺼번에 지우므로 10개뿐인 휴지통에는 넣지 않음. 치운 수를 돌려줌 */
+export function clearBought() {
+  const n = state.tasks.length;
+  state.tasks = state.tasks.filter((t) => !(t.cart && t.doneAt));
+  return n - state.tasks.length;
 }
 /** 날짜의 row번째 줄에 붙임. 이미 있던 스티커는 한 줄씩 밀림. row를 안 주면 알맞은 빈 줄 */
 export function stick(task, date, row = null) {
-  Object.assign(task, { date, wait: false, row: null });
+  if (task.cart) task.doneAt = null;                           // 산 표시는 일정에서는 뜻이 없음
+  delete task.cart;
+  Object.assign(task, { date, row: null });
   if (row == null) task.row = freeRow(state.tasks, task); else place(day(date), task, row);
-}
-/** 그 날의 일정대기 칸 row번째 줄에 둠. 끝낸 일이면 완료 표시를 지움 */
-export function hold(task, date, row = null) {
-  Object.assign(task, { date, wait: true, row: null, doneAt: null });
-  if (row == null) task.row = freeRow(state.tasks, task); else place(waiting(date), task, row);
 }
 function place(list, task, row) {
   let push = list.find((t) => t !== task && t.row === row);
@@ -204,20 +217,23 @@ function place(list, task, row) {
 export function add(fields, row = null) {
   const t = clean({ ...fields, row: null });
   if (!t) return null;
-  if (t.date) { state.tasks.push(t); (t.wait ? hold : stick)(t, t.date, row); }
+  if (t.date) { state.tasks.push(t); stick(t, t.date, row); }
+  else if (t.cart) toCart(t);
   else toStack(t, state.settings.addTo === 'top' && !t.star ? 0 : Infinity);   // 우선순위 칸에는 적은 순서대로
   return t;
 }
 export function edit(task, fields) {
   const moved = fields.date !== task.date, starred = !!fields.star !== task.star, dow = moved || fields.repeat !== task.repeat ? null : task.dow;
-  const c = clean({ ...task, ...fields, wait: task.wait && !!fields.date, dow, doneAt: fields.date ? task.doneAt : null });
+  const inCart = !!task.cart && !fields.date;                  // 장바구니에 담은 것은 날짜를 적으면 일정으로
+  const c = clean({ ...task, ...fields, cart: inCart, dow, doneAt: inCart || (fields.date && !task.cart) ? task.doneAt : null });
   if (!c) return;
+  delete task.cart;
   delete task.url;
   Object.assign(task, c);
-  if (!moved) { if (!task.date && starred) toStack(task, task.star ? Infinity : 0); return; }
+  if (!moved) { if (!task.date && !task.cart && starred) toStack(task, task.star ? Infinity : 0); return; }
   if (task.date) {
     if (task.doneAt) task.doneAt = stamp(task.date, minOf(task.doneAt));
-    (task.wait ? hold : stick)(task, task.date);
+    stick(task, task.date);
   } else toStack(task, task.star ? Infinity : 0);
 }
 /** 기기마다 시계가 조금 달라도 방금 지운 것이 맨 앞에 오게 함 */
@@ -234,10 +250,11 @@ export function revive(kind, id) {
   if (lives(b)) return lives(b);
   const { item } = b;
   if (kind === 'r') state.routines.push(item);
+  else if (item.cart) toCart(item);
   else if (!item.date) toStack(item, 0);
   else {
     state.tasks.push(item);
-    if (item.row == null || state.tasks.some((t) => t !== item && t.date === item.date && t.wait === item.wait && t.row === item.row)) item.row = freeRow(state.tasks, item);
+    if (item.row == null || state.tasks.some((t) => t !== item && t.date === item.date && t.row === item.row)) item.row = freeRow(state.tasks, item);
   }
   return item;
 }
@@ -306,7 +323,7 @@ export function complete(task, date, min, today) {
   const again = !!task.doneAt;                                 // 이미 끝낸 일의 시간만 고치는 경우
   const next = !again && task.repeat ? clean({ ...task, id: newId(), date: nextDate(task, today), row: null, nextId: null }) : null;
   task.doneAt = stamp(date, min);
-  if (task.date !== date || task.wait) stick(task, date);
+  if (task.date !== date) stick(task, date);
   if (next) { task.nextId = next.id; state.tasks.push(next); stick(next, next.date); }
   return next;
 }

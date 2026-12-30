@@ -29,9 +29,9 @@ function wordsHtml(t) {
 
 export function sticker(t, row, col = 0) {
   const bits = [t.time != null && !t.doneAt && toHM(t.time), t.dur && durText(t.dur), t.repeat && (t.repeat === 'weekly' ? `매주 ${WEEK[t.dow]}` : REPEAT[t.repeat]), t.tag && `#${t.tag}`, t.note && '메모'].filter(Boolean);
-  const time = t.doneAt ? hourText(store.minOf(t.doneAt)) : '';
-  const label = t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
-  return `<div class="stk" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
+  const time = !t.doneAt ? '' : t.cart ? '✓' : hourText(store.minOf(t.doneAt));
+  const label = t.cart ? (t.doneAt ? '아직 안 산 것으로 되돌리기' : '샀다고 표시하기') : t.doneAt ? `${toHM(store.minOf(t.doneAt))}에 끝냄, 시간 고치기` : '끝냄으로 표시하고 시간 적기';
+  return `<div class="stk${t.cart && t.doneAt ? ' got' : ''}" data-id="${t.id}" style="--r:${row}; --k:${col}; --c:${hexOf(t.color)}">
     <button class="txt" data-act="edit"><span class="clip"><span class="ttl${t.title.length > 8 ? ' long' : ''}">${titleHtml(t)}</span>${bits.length ? ` <small>${esc(bits.join(' '))}</small>` : ''}</span></button>
     <button class="tail" data-act="tail" aria-label="${esc(t.title)}, ${label}" title="${label}">${time}</button></div>`;
 }
@@ -52,7 +52,7 @@ function routineStk(r, row, col, today, plan, short) {
 function dayCol(date, rows, today, target, cls = '') {
   const d = fromKey(date);
   const body = store.day(date).map((t) => sticker(t, t.row)).join('') + store.plans(date, today).map((p) => routineStk(p.r, p.row, 0, today, date)).join('');
-  const mark = target?.date === date && !target.wait ? `<div class="target" style="--r:${target.row}"></div>` : '';
+  const mark = target?.date === date ? `<div class="target" style="--r:${target.row}"></div>` : '';
   return `<section class="daycol ${cls}${date === today ? ' today' : ''}" aria-label="${dayText(date, today).full}">
     <h2><b>${d.getDate()}</b> ${WEEK[weekday(date)]}요일</h2>
     <div class="slots" data-date="${date}" style="--n:${rows}">${mark}${body}</div></section>`;
@@ -93,14 +93,16 @@ export const todoTop = (week, panel, today) => todo(week, Math.floor(store.stack
 /** 그 면에 있는 날짜들의 월. 달이 바뀌는 주는 "6월–7월" */
 const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey(addDays(week, i)).getMonth() + 1}월`))].join('–');
 
-/** 다이어리 아래 일정대기 칸. 그 면의 날짜마다 한 칸이고, 끝에 빈 줄 하나는 늘 남김. n은 줄 수 */
-const waitRows = (days) => Math.max(2, ...days.map((d) => (store.waiting(d).at(-1)?.row ?? -1) + 2));
-function waitBox(days, n, today, target) {
-  return `<section class="wait" aria-label="일정대기"><h3>일정대기</h3><div class="holds">${days.map((date) => {
-    const list = store.waiting(date), on = target?.wait && target.date === date;
-    return `<div class="hold${date === today ? ' today' : ''}" role="group" aria-label="${dayText(date, today).full} 일정대기, ${list.length}개"><h4><b>${fromKey(date).getDate()}</b> ${WEEK[weekday(date)]}</h4>
-      <div class="slots" data-hold="${date}" style="--n:${n}">${on ? `<div class="target" style="--r:${target.row}"></div>` : ''}${list.map((t) => sticker(t, t.row)).join('')}</div></div>`;
-  }).join('')}</div></section>`;
+/** 다이어리 아래 장바구니. 한 줄에 wide개씩이고, 넓은 화면에서는 왼쪽 면(from 0)과 오른쪽 면(from 3)이 한 칸처럼 이어짐. 끝에 담을 빈자리 하나는 늘 남김 */
+export const CART_COLS = 3;
+function cartBox(from, wide, target) {
+  const list = store.cart(), n = Math.max(2, Math.floor(list.length / wide) + 1), last = from + CART_COLS === wide;
+  const mine = (i) => i % wide >= from && i % wide < from + CART_COLS, at = (i) => [Math.floor(i / wide), i % wide - from];
+  const [r, k] = at(list.length);
+  return `<section class="cart" aria-label="장바구니${from ? ' 오른쪽' : `, ${list.length}개`}"><header>${from ? '' : `<h3>장바구니${list.length ? ` <span>${list.length}</span>` : ''}</h3>`}
+    ${last && list.some((t) => t.doneAt) ? '<button data-act="clearcart">산 것 치우기</button>' : ''}</header>
+    <div class="slots" data-cart="${from}" data-wide="${wide}" data-cols="${CART_COLS}" style="--n:${n}">${target?.cart && mine(list.length) ? `<div class="target" style="--r:${r}; --k:${k}"></div>` : ''}
+    ${list.map((t, i) => (mine(i) ? sticker(t, ...at(i)) : '')).join('')}${list.length || from || target?.cart ? '' : '<p class="hint">살 것을 여기에 담아 두세요</p>'}</div></section>`;
 }
 
 export function page(side, week, rows, today, target, withTodo) {
@@ -116,12 +118,12 @@ export function page(side, week, rows, today, target, withTodo) {
     ? `<button class="corner" data-turn="-1" aria-label="앞으로 넘기기"></button><span>week ${weekNo(week)}</span>`
     : `<span>${MONTH_EN[thu.getMonth()]} ${thu.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음으로 넘기기"></button>`;
   const left = monthOf(week, 0, 2), month = side === 'left' ? left : monthOf(week, 3, 6);
-  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours(rows)}</div><div class="cols">${cols}</div>${waitBox((side === 'left' ? [0, 1, 2] : [3, 4, 5, 6]).map(at), waitRows([0, 1, 2, 3, 4, 5, 6].map(at)), today, target)}<footer>${foot}</footer>`;
+  return `<div class="month${side === 'right' && month === left ? ' same' : ''}">${month}</div><div class="hours" aria-hidden="true">${hours(rows)}</div><div class="cols">${cols}</div>${cartBox(side === 'left' ? 0 : CART_COLS, CART_COLS * 2, target)}<footer>${foot}</footer>`;
 }
 
 /** 휴대폰: 하루만 한 면에. 주말은 PC에서 반 칸이라 줄을 적게 두고, 끝에 빈 줄 하나는 남김 */
 export function dayPage(date, today, target) {
   const d = fromKey(date), span = spanAll(date, today) + 1, n = weekday(date) % 6 ? Math.max(MIN_ROWS, span) : Math.max((MIN_ROWS - 1) / 2, span);
-  return `<div class="month">${d.getMonth() + 1}월</div><div class="hours" aria-hidden="true">${hours(n)}</div><div class="cols">${dayCol(date, n, today, target)}</div>${waitBox([date], waitRows([date]), today, target)}
+  return `<div class="month">${d.getMonth() + 1}월</div><div class="hours" aria-hidden="true">${hours(n)}</div><div class="cols">${dayCol(date, n, today, target)}</div>${cartBox(0, CART_COLS, target)}
     <footer><span>week ${weekNo(monday(date))} · ${MONTH_EN[d.getMonth()]} ${d.getFullYear()}</span><button class="corner" data-turn="1" aria-label="다음 날로 넘기기"></button></footer>`;
 }

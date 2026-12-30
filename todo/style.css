@@ -116,20 +116,18 @@ button.chip:hover { background: #fff; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
 .hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--sans); color: var(--print); }
-/* 일정대기 칸. 넓은 화면에서는 두 면의 테두리가 책 가운데에서 이어짐 */
-.wait { position: relative; margin-top: 5px; }
-.wait::before { content: ''; position: absolute; inset: 0 -4px -3px; border: 2px solid var(--acc); border-radius: 6px; background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
-.page.left .wait::before { right: -14px; border-right: 0; border-radius: 6px 0 0 6px; }
-.page.right .wait::before { left: -14px; border-left: 0; border-radius: 0 6px 6px 0; }
-/* 제목은 첫 날짜 줄 왼쪽에 겹쳐 놓고, 날짜마다 위쪽 일정과 같은 너비의 칸 */
-.wait h3 { position: absolute; z-index: 1; margin: 0; height: 27px; padding: 0 0 1px 6px; display: flex; align-items: center; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
-.page.right .wait h3 { display: none; }
-.holds { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.page.right .holds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.hold h4 { margin: 0; height: 27px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 9px; font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--print); white-space: nowrap; }
-.hold.today h4 { color: var(--red); }
-.hold + .hold { box-shadow: -1px 0 color-mix(in srgb, var(--acc) 30%, transparent); }
-.wait .slots { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 0 / 100% calc(100% - 1px) no-repeat; }
+/* 장바구니. 넓은 화면에서는 두 면의 테두리가 책 가운데에서 이어져 한 칸으로 보임 */
+.cart { --tail: calc(42px * var(--fs)); position: relative; margin-top: 5px; }
+.cart::before { content: ''; position: absolute; inset: 0 -4px -3px; border: 2px solid var(--acc); border-radius: 6px; background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
+.page.left .cart::before { right: -14px; border-right: 0; border-radius: 6px 0 0 6px; }
+.page.right .cart::before { left: -14px; border-left: 0; border-radius: 0 6px 6px 0; }
+.cart header { position: relative; height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 6px; }
+.cart h3 { margin: 0; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
+.cart header button { margin-left: auto; min-height: 30px; padding: 0 10px; border-radius: 5px; font-size: 12.5px; color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); }
+.cart header button:hover { background: #ffffff80; }
+.book .cart .stk, .cart .dropmark, .cart .target { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 5px); }
+.book .cart .ttl { font-size: calc(18.5px * var(--ts)); } .book .cart .ttl.long { font-size: calc(16.5px * var(--ts)); }
+.cart .slots { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 0 / 100% calc(100% - 1px) no-repeat; }
 .page footer { height: 46px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 34px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
@@ -174,8 +172,8 @@ button.chip:hover { background: #fff; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
 .stk .tail:empty:hover::before, .stk .tail:empty:focus-visible::before { content: '✓'; opacity: .55; }
 /* 끝낸 루틴은 흐리게, 다이어리에 미리 보이는 루틴은 점선 */
-.rtn.done .ttl { text-decoration: line-through; color: #6b6860; }
-.rtn.done .tail { opacity: .65; }
+.rtn.done .ttl, .stk.got .ttl { text-decoration: line-through; color: #6b6860; }
+.rtn.done .tail, .stk.got .tail { opacity: .65; }
 .stk.plan { background: #fffffc99; box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--c) 72%, #000); outline-offset: -1.5px; }
 .stk.plan .tail { background: color-mix(in srgb, var(--c) 45%, transparent); }
 .stk:hover { z-index: 2; box-shadow: 0 2px 6px #0004; }
@@ -324,7 +322,8 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book .stk .txt { padding: 0 2px 0 6px; }
   .book .ttl { font-size: calc(17px * var(--ts)); } .book .ttl.long { font-size: calc(15.5px * var(--ts)); }
   .book .stk .tail { font-size: calc(16.5px * var(--ts)); }
-  .hold .stk { --tail: calc(26px * var(--fs)); }
+  .cart { --tail: calc(30px * var(--fs)); }
+  .book .cart .ttl, .book .cart .ttl.long { font-size: calc(16px * var(--ts)); }
   .todotop { --tail: calc(56px * var(--fs)); padding: 0 8px 4px; margin-bottom: 14px; }
   .todotop .ttl, .todotop .ttl.long { font-size: calc(17px * var(--ts)); }
 }
@@ -349,10 +348,12 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book::before { inset: 3.5px; border-width: 1px; border-radius: 9px; }
   .book::after { left: auto; right: 24px; width: 11px; height: 50px; }
   .page.left { display: none; }
-  .cols, .page.right .holds { grid-template-columns: minmax(0, 1fr); }
+  .cols { grid-template-columns: minmax(0, 1fr); }
   .page, .page.left, .page.right { border-radius: 4px; padding: 0 5px; }
-  .page.left .wait::before, .page.right .wait::before { inset: 0 -2px -3px; border: 2px solid var(--acc); border-radius: 6px; }
-  .page.right .wait h3 { display: flex; }
+  .page.right .cart::before { inset: 0 -2px -3px; border: 2px solid var(--acc); border-radius: 6px; }
+  .cart { --tail: calc(32px * var(--fs)); }
+  .cart .stk .txt { padding: 0 2px 0 5px; }
+  .book .cart .ttl, .book .cart .ttl.long { font-size: calc(15.5px * var(--ts)); }
   .daycol h2 { padding: 0 0 10px 12px; }
   .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 하루씩 보이므로 늘 표시 */
   .hours i { left: 6px; font-size: 9px; }
