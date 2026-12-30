@@ -35,6 +35,7 @@
       </nav>
       <div class="under">
         <div class="swatches" id="swatches" role="group" aria-label="스티커 색"></div>
+        <div id="cats" class="cats" role="group" aria-label="카테고리"></div>
         <div id="chips" class="chips" aria-live="polite"></div>
         <button type="button" class="deskbtn small" id="addTo"></button>
       </div>
@@ -86,6 +87,21 @@
     <div class="dlgbtns"><button id="reopen" class="danger">완료 취소</button><button class="ghost" data-close>닫기</button></div>
   </dialog>
 
+  <dialog id="catDlg" aria-labelledby="catTitle">
+    <form id="catForm" autocomplete="off" class="links bare">
+      <h2 id="catTitle">카테고리</h2>
+      <p class="muted">카테고리마다 색을 정해 두세요. 색을 바꾸면 그 카테고리의 스티커가 모두 바뀌어요.</p>
+      <div class="linkrow cat">
+        <input name="name" maxlength="20" placeholder="이름 (예: 업무)" aria-label="카테고리 이름">
+        <button type="submit" class="primary" id="saveCat">추가</button>
+      </div>
+      <p id="catMsg" class="err" role="alert"></p>
+      <div class="swatches grid" id="catColors" role="group" aria-label="카테고리 색"></div>
+      <ul id="catList"></ul>
+      <div class="dlgbtns"><button type="button" class="ghost" data-close>닫기</button></div>
+    </form>
+  </dialog>
+
   <dialog id="linkDlg" aria-labelledby="linkTitle">
     <form id="linkForm" autocomplete="off" class="links bare">
       <h2 id="linkTitle">단어 링크</h2>
@@ -105,6 +121,7 @@
     <form id="routineForm" method="dialog" autocomplete="off">
       <h2 id="routineTitle">루틴 수정</h2>
       <label>루틴<input name="title" required maxlength="300"></label>
+      <label>카테고리<select name="tag"></select></label>
       <div class="swatches grid" id="routineColors" role="group" aria-label="스티커 색"></div>
       <div id="routineWhen" class="when"></div>
       <label>예정 시각<input name="time" type="time"></label>

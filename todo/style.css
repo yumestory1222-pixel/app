@@ -71,7 +71,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .deskbtn:hover { background: #fff; }
 .deskbtn.icon { padding: 0 11px; }
 .deskbtn.small { min-height: 32px; font-size: 13px; padding: 0 10px; }
-.under { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 32px; }
+.under { grid-column: 1 / -1; width: 0; min-width: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 32px; }
 .swatches { display: flex; gap: 4px; }
 .swatches button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; }
 .swatches button::before { content: ''; width: 20px; height: 20px; border-radius: 2px; background: var(--c); }
@@ -83,6 +83,19 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .swatches .more { font-size: 20px; line-height: 1; border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); }
 .swatches .more::before { content: none; }
 .swatches .more:hover { background: #fff; }
+.swatches[hidden] { display: none; }
+/* 카테고리: 많으면 다음 줄로. 휴대폰은 한 줄로 두고 옆으로 밀어서 봄 */
+.cats { display: flex; gap: 5px; min-width: 0; max-width: 100%; flex-wrap: wrap; padding: 2px; margin: -2px; }
+.cats:empty { display: none; }
+.cats > * { flex: none; }
+button.cat { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; border-radius: 5px; background: #ffffffb3; color: var(--ink); font-size: 13.5px; white-space: nowrap; }
+button.cat::before { content: ''; width: 14px; height: 14px; border-radius: 3px; background: var(--c); }
+button.cat:hover { background: #fff; }
+button.cat[aria-pressed=true] { background: #fff; font-weight: 700; box-shadow: 0 0 0 2px var(--acc); }
+.linkrow.cat { grid-template-columns: minmax(0, 1fr) auto; }
+#catList { max-height: 30vh; overflow: auto; }
+#catList i { width: 20px; height: 20px; border-radius: 4px; background: var(--c); flex: none; }
+#catList b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13.5px; align-items: center; }
 .chip { background: #ffffffb3; border-radius: 5px; padding: 5px 9px; }
 button.chip::after { content: ' ×'; opacity: .7; }
@@ -355,6 +368,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .weeknav #goToday { flex: 1; }
   .under { gap: 6px 10px; }
   .swatches { gap: 0; }
+  .cats { flex: 1 0 100%; order: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .chips { flex: 1 0 100%; order: 3; min-height: 28px; }
   .under #addTo { margin-left: auto; }
   .stage { overflow: clip; overflow-clip-margin: 8px; }   /* 화면 여백만큼만. 더 크면 스티커가 움직일 때 화면 폭이 늘어남 */
