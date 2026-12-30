@@ -11,7 +11,7 @@ import { closeTrash, overTrash } from './trash.js';
 
 const $ = (id) => document.getElementById(id);
 let today = toKey(new Date());
-let cat = '';                                    // 새 스티커에 붙일 카테고리
+let cat = '';                                    // 보고 있는 카테고리 탭. 새 스티커에도 붙음. 비었으면 전체
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let undoSnap = null, toastTimer = 0, fresh = null;
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -31,7 +31,8 @@ function render() {
   root.style.setProperty('--fs', size / 100);
   applyFont(font);
   if (cat && !store.catOf({ tag: cat })) cat = '';
-  $('cats').innerHTML = catPills(cat);
+  store.show(cat);
+  $('cats').innerHTML = store.state.cats.length ? catPills(cat) : '';   // 위젯에서는 카테고리를 만들 수 없어 없으면 탭도 숨김
   paintTail();
   $('swatches').innerHTML = quick.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${!cat && c === color}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
   const pri = store.stack(true), list = store.stack(false);
@@ -95,7 +96,7 @@ $('swatches').onclick = (e) => {
 };
 $('cats').onclick = (e) => {
   const b = e.target.closest('[data-cat]');
-  if (b) { cat = b.dataset.cat === cat ? '' : b.dataset.cat; render(); $('q').focus(); }
+  if (b) { cat = b.dataset.cat; render(); $('q').focus(); }
 };
 $('addForm').onsubmit = (e) => {
   e.preventDefault();
@@ -105,6 +106,7 @@ $('addForm').onsubmit = (e) => {
   change(() => {
     const t = store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color });
     fresh = t.id;
+    if (!store.seen(t)) cat = store.catOf(t)?.name ?? '';      // 다른 카테고리로 적었으면 그 탭으로
   });
   $('q').value = '';
   skip = new Set();

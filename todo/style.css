@@ -90,11 +90,11 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .cats:empty { display: none; }
 button.cat { flex: 0 1 auto; min-width: 58px; max-width: 170px; height: 40px; padding: 0 13px; border-radius: 8px 8px 0 0; background: var(--c); color: #1f1e1b; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 button.cat span { display: block; overflow: hidden; text-overflow: ellipsis; }
+button.cat.all { --c: var(--paper); flex: none; }
 button.cat.more { --c: #fbf8ef; position: sticky; right: 0; z-index: 1; flex: none; color: var(--acc); }
 button.cat.more span { display: inline; }
 button.cat:hover { height: 43px; }
 button.cat[aria-pressed=true] { height: 47px; font-weight: 700; border: solid var(--ink); border-width: 2px 2px 0; }
-button.cat.more { --c: #fbf8ef; --dots: none; position: sticky; right: 0; z-index: 1; flex: none; color: var(--acc); background-size: auto; }
 button.cat:focus-visible { outline: 3px solid var(--acc); outline-offset: -4px; }
 .linkrow.cat { grid-template-columns: minmax(0, 1fr) auto; }
 #catList { max-height: 30vh; overflow: auto; }

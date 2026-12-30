@@ -7,8 +7,8 @@ import * as store from './store.js';
 const $ = (id) => document.getElementById(id);
 const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
 export const ALL = [...PALETTE.keys()];
-/** 다이어리 위쪽에 꽂힌 카테고리 탭들 */
-export const catPills = (cur) => store.state.cats.map((c) => `<button type="button" class="cat" style="--c:${hexOf(c.color)}" data-cat="${esc(c.name)}" aria-pressed="${c.name === cur}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('');
+/** 종이 위쪽의 카테고리 탭들. 누르면 그 카테고리만 보임. 맨 왼쪽은 전체 */
+export const catPills = (cur) => `<button type="button" class="cat all" data-cat="" aria-pressed="${!cur}">전체</button>` + store.state.cats.map((c) => `<button type="button" class="cat" style="--c:${hexOf(c.color)}" data-cat="${esc(c.name)}" aria-pressed="${c.name === cur}" title="${esc(c.name)}"><span>${esc(c.name)}</span></button>`).join('');
 /** 수정 창의 카테고리 목록을 채움. 카테고리로 등록하지 않은 태그가 있으면 그대로 둘 수 있게 함 */
 export function fillCats(select, tag = '') {
   const names = store.state.cats.map((c) => c.name);
