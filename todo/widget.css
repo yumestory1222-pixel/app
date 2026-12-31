@@ -2,7 +2,8 @@
 :root { --tail: calc(46px * var(--fs)); }
 body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; padding: 12px; color: var(--acc); }
 .writer input { font-size: calc(19px * var(--fk)); }
-.under { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
+.under { justify-content: space-between; gap: 6px 8px; }
+.under .swatches { flex: 1 1 273px; max-width: 308px; }
 #star { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
 #star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
 .chips { order: 0; flex: none; min-height: 0; }
