@@ -3,7 +3,7 @@ import { CONFIG } from './firebase-config.js';
 import * as store from './store.js';
 import { cleanItem, itemsOf, merge, stateOf } from './sync-core.js';
 
-const SHAPE = 3;                                 // 주고받는 종류가 늘면 올림. 예전 판이 모르고 지나친 것을 다시 받음
+const SHAPE = 4;                                 // 주고받는 종류가 늘면 올림. 예전 판이 모르고 지나친 것을 다시 받음
 const META_KEY = 'todo-stack-sync-v1';           // {on, uid, email, cursor: 여기까지 받음, base: 마지막으로 맞춘 값들}
 export const available = !!CONFIG;
 export let status = { kind: 'off', email: '' };  // off | wait | ok | offline | login | error

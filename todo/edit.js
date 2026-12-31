@@ -157,7 +157,7 @@ const HTML = `
         <label>걸리는 시간(분)<input name="dur" type="number" inputmode="numeric" min="1" max="1440"></label>
         <label>반복<select name="repeat"><option value="">없음</option><option value="daily">매일</option><option value="weekdays">평일</option><option value="weekly">매주</option></select></label>
       </div>
-      <label>메모<textarea name="note" rows="3" maxlength="5000"></textarea></label>
+      <label>메모<textarea name="note" rows="3" maxlength="20000"></textarea></label>
       <label class="check"><input name="star" type="checkbox">중요한 일 (스택에서는 우선순위 칸)</label>
       <p class="muted" id="editHint"></p>
       <div class="dlgbtns">
@@ -170,7 +170,7 @@ const HTML = `
   <dialog id="memoDlg" aria-labelledby="memoTitle">
     <form id="memoForm" method="dialog" autocomplete="off">
       <h2 id="memoTitle"></h2>
-      <textarea name="text" rows="3" maxlength="200" placeholder="3줄까지 적을 수 있어요" aria-label="메모"></textarea>
+      <textarea name="text" rows="3" maxlength="20000" placeholder="메모 적기 (칸에는 3줄까지 보여요)" aria-label="메모"></textarea>
       <label>카테고리<select name="tag"></select></label>
       <div class="swatches grid" id="memoColors" role="group" aria-label="메모 색"></div>
       <div class="dlgbtns">
@@ -190,13 +190,6 @@ function memoEditor(change) {
     f.text.style.setProperty('--c', hexOf(c));
   };
   f.tag.addEventListener('change', render);
-  f.text.addEventListener('beforeinput', (e) => {              // 넷째 줄은 만들지 않음
-    if (/^insert(LineBreak|Paragraph)$/.test(e.inputType) && f.text.value.split('\n').length >= store.MEMO_ROWS) e.preventDefault();
-  });
-  f.text.addEventListener('input', (e) => {                    // 여러 줄을 붙여 넣으면 넷째 줄부터는 셋째 줄에 이어 붙임
-    const l = f.text.value.split('\n');
-    if (l.length > store.MEMO_ROWS && !e.isComposing) f.text.value = [...l.slice(0, store.MEMO_ROWS - 1), l.slice(store.MEMO_ROWS - 1).join(' ')].join('\n');
-  });
   f.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('memoForm').requestSubmit(); } });
   $('memoColors').onclick = (e) => {
     const b = e.target.closest('[data-color]');
@@ -224,7 +217,7 @@ function memoEditor(change) {
     fillCats(f.tag, t.tag);
     render();
     dlg.showModal();
-    dlg.scrollTop = 0;
+    dlg.scrollTop = f.text.scrollTop = 0;
     f.text.focus();
   };
 }

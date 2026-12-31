@@ -59,17 +59,28 @@ function dated(t) {
 }
 
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
-/** 메모: 3줄까지. 포스트잇이 차지하는 줄도 3줄 */
+/** 메모는 길게 쓸 수 있고 3줄만 보임. 포스트잇이 차지하는 줄도 3줄 */
 export const MEMO_ROWS = 3;
 export const tall = (t) => (t.memo ? MEMO_ROWS : 1);
-const lines = (s) => { const l = s.replace(/\r\n?/g, '\n').split('\n').map((x) => x.trimEnd()); return [...l.slice(0, MEMO_ROWS - 1), l.slice(MEMO_ROWS - 1).join(' ').trim()].join('\n').trim(); };
+const lines = (s) => s.replace(/\r\n?/g, '\n').split('\n').map((x) => x.trimEnd()).join('\n').trim();
+export const LONG = 20000;                       // 메모 길이. 저장소를 다 채우지 않을 만큼만 막음
+/** 할 일의 메모까지 합쳐 비고·포스트잇 메모 하나로 */
+const asMemo = (t) => lines([t.title, t.note].filter((x) => typeof x === 'string' && x.trim()).join('\n')).slice(0, LONG).trim();
+/** 메모를 할 일로: 첫 줄이 할 일이 되고 나머지는 그 할 일의 메모로 */
+function asTask(t) {
+  if (!t.memo) return;
+  const all = lines(t.title), first = all.split('\n')[0].slice(0, 300);
+  t.title = first.trim();
+  t.note = all.slice(first.length).trim();
+  delete t.memo;
+}
 const oneLine = (s) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim();
 export { clean as cleanTask };
 function clean(t) {
   t = dated(t);
   if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
   const cart = t.cart === true && !isKey(t.date), memo = cart || (t.memo === true && isKey(t.date));   // 장바구니에 담았던 것은 메모로
-  const name = (memo ? lines : oneLine)(t.title).slice(0, 300).trim(), words = cleanLinks(t.links, name);
+  const name = memo ? asMemo(t) : oneLine(t.title).slice(0, 300).trim(), words = cleanLinks(t.links, name);
   const url = (typeof t.url === 'string' && urlOf(t.url)) || words.find((l) => l.word === name)?.url;   // 예전에 할 일 전체에 단 링크는 스티커 링크로
   const doneAt = !memo && Number.isFinite(t.doneAt) && t.doneAt > 0 && t.doneAt < 8e15 ? t.doneAt : null;
   const date = isKey(t.date) ? t.date : doneAt && !cart ? toKey(new Date(doneAt)) : null;
@@ -78,7 +89,7 @@ function clean(t) {
     title: name,
     links: words.filter((l) => l.word !== name),
     ...(url && { url }),                                       // 스티커 링크. 없으면 항목도 없음
-    note: typeof t.note === 'string' ? t.note.slice(0, 5000) : '',
+    note: !memo && typeof t.note === 'string' ? t.note.slice(0, LONG) : '',
     color: colorId(t.color) || DEFAULT_COLOR,
     ...(cart && { cart }), ...(memo && { memo }),              // 비고 칸의 메모, 포스트잇에만 항목이 있음
     date, wait: false,                                         // wait는 쓰지 않지만, 없애면 연동에서 모든 스티커가 바뀐 것으로 보임
@@ -228,15 +239,15 @@ const UNDATED = { date: null, row: null, time: null, repeat: '', doneAt: null, r
 /** 스택의 index번째로. star로 우선순위 칸과 나머지를 오감. 시각·반복·완료 표시는 날짜가 없으면 뜻이 없어 지움 */
 export function toStack(task, index, star = task.star) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { star, ...UNDATED, title: oneLine(task.title) });   // 메모를 옮기면 보통 스티커로
+  Object.assign(task, { star, ...UNDATED });
   delete task.cart;
-  delete task.memo;
+  asTask(task);
   insert(task, (index ? stack(star) : allStack(star))[index]);   // 맨 위는 숨은 것보다도 위
 }
 /** 비고 칸의 index번째 메모로 */
 export function toCart(task, index = Infinity) {
   state.tasks = state.tasks.filter((t) => t !== task);
-  Object.assign(task, { ...UNDATED, star: false, dur: null, cart: true, memo: true });
+  Object.assign(task, { ...UNDATED, star: false, dur: null, cart: true, memo: true, title: asMemo(task), note: '' });
   insert(task, (index ? cart() : allCart())[index]);
 }
 const insert = (task, before) => state.tasks.splice(before ? state.tasks.indexOf(before) : state.tasks.length, 0, task);
