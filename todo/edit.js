@@ -27,8 +27,8 @@ export function tabDrag(box, done) {
     if (!p.tab.isConnected) { p = null; return; }              // 끄는 사이 다른 기기의 내용으로 다시 그려짐
     const { tab } = p, w = tab.offsetWidth, all = tabs(), last = all.at(-1);
     const x = Math.max(all[0].offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, p.x - p.dx - box.getBoundingClientRect().left + box.scrollLeft));
-    for (let i = all.indexOf(tab); i > 0 && x + w / 2 < mid(all[i - 1]) + 2; i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
-    for (let i = all.indexOf(tab); i < all.length - 1 && x + w / 2 > mid(all[i + 1]) - 2; i++) tab.before(all[i + 1]);   // 2px: 너비가 같은 탭도 맨 끝에 들어가게
+    for (let i = all.indexOf(tab); i > 0 && x < mid(all[i - 1]); i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
+    for (let i = all.indexOf(tab); i < all.length - 1 && x + w > mid(all[i + 1]); i++) tab.before(all[i + 1]);   // 끄는 쪽 모서리로 재어야 넓은 탭도 좁은 탭을 넘어 맨 끝까지 감
     tab.style.transform = `translateX(${x - tab.offsetLeft}px)`;
   };
   const edge = () => {                           // 탭이 많을 때 양 끝에 대면 옆으로 밀림
