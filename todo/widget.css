@@ -2,8 +2,10 @@
 :root { --tail: calc(46px * var(--fs)); }
 body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; padding: 12px; color: var(--acc); }
 .writer input { font-size: calc(19px * var(--fk)); }
-.under { justify-content: space-between; flex-wrap: nowrap; gap: 8px; }
-#star { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+.under { justify-content: space-between; gap: 6px 4px; }
+.under .swatches { flex: 1 1 286px; max-width: 336px; }
+.under .swatches button { height: 36px; } .under .swatches button::before { width: 30px; height: 30px; }   /* 한 줄에 다 들어가게 */
+#star { padding: 0 7px; color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
 #star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
 .chips { order: 0; flex: none; min-height: 0; }
 .chips:empty { display: none; }
