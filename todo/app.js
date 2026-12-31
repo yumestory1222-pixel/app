@@ -14,7 +14,7 @@ const FLIP_MS = 750;
 let today = toKey(new Date());
 let week = monday(today);                        // 펼친 주의 월요일
 let day = today;                                 // 휴대폰에서 보이는 날
-let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row}, 장바구니면 {cart: true}
+let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row}
 let skip = new Set();                            // 입력 해석에서 끈 종류
 let priOn = false;                               // 우선순위 칸을 눌러 켬. 다시 누를 때까지 적는 것마다 우선순위
 let undoSnap = null;
@@ -52,7 +52,7 @@ function render() {
   $('overdue').innerHTML = n ? `<span>지난 날에 못 끝낸 스티커가 ${n}장 있어요.</span><button class="deskbtn small" data-act="rollover">오늘로 옮겨 붙이기</button>` : '';
   const { addTo, color, quick } = store.state.settings;
   $('addTo').hidden = panel === 'routine';
-  $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
+  $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 수정" aria-label="카테고리 만들고 수정">+<span> 카테고리</span></button>`;
   showTail();
@@ -113,7 +113,7 @@ function renderCal() {
   for (let d = from; d < next || days.length % 7; d = addDays(d, 1)) days.push(d);
   $('calTitle').textContent = `${first.getFullYear()}년 ${month + 1}월`;
   $('calGrid').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<span>${WEEK[d]}</span>`).join('') + days.map((d) => {
-    const list = store.day(d), left = list.filter((t) => !t.doneAt).length;
+    const list = store.day(d).filter((t) => !t.memo), left = list.filter((t) => !t.doneAt).length;
     const on = single.matches ? d === day : monday(d) === week;       // 지금 펼쳐진 날(넓은 화면은 그 주)
     const cls = [on && 'on', d === today && 'today', fromKey(d).getMonth() !== month && 'out'].filter(Boolean).join(' ');
     return `<button data-day="${d}" class="${cls}"${d === today ? ' aria-current="date"' : ''} aria-label="${dayText(d, today).full}${list.length ? `, 할 일 ${list.length}개${left ? '' : ' 모두 끝냄'}` : ''}">${+d.slice(8)}${list.length ? `<i${left ? '' : ' class="done"'}></i>` : ''}</button>`;
@@ -186,7 +186,6 @@ const short = (s) => (s.length > 18 ? `${s.slice(0, 18)}…` : s);
 
 /* ---------- 입력 ---------- */
 function readInput() {
-  if (target?.cart) return { title: $('q').value.trim(), found: [] };   // 살 것은 적은 그대로
   const p = parse($('q').value, today, skip);
   if (!p.date && !p.found.includes('date')) p.date = target?.date ?? (p.time != null || p.repeat ? today : null);
   if (!p.date && (p.time != null || p.repeat)) p.date = today;
@@ -236,10 +235,6 @@ function renderChips() {
     return;
   }
   const p = readInput();
-  if (target?.cart) {
-    $('chips').innerHTML = '<button type="button" class="chip" data-untarget aria-label="장바구니에 담기 그만">장바구니에 담아요</button>';
-    return;
-  }
   if (!$('q').value.trim()) {
     $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${esc(dayName(target.date))} 빈 줄에 붙여요</button>` : priOn ? '우선순위 칸에 쌓여요. 칸을 다시 누르면 꺼져요.' : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
     return;
@@ -294,8 +289,8 @@ $('addForm').onsubmit = (e) => {
   const p = readInput(), at = target;
   $('q').value = '';
   skip = new Set();
-  if (at?.cart) change(() => { store.add({ title: raw, cart: true, tag: store.tagFor('', cat), color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
-  else target = null, change(() => {
+  target = null;
+  change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
     reveal(store.add({ ...p, title: p.title || raw, tag: store.tagFor(p.tag, cat), color: store.state.settings.color }, at && here ? at.row : null));
   });
@@ -325,7 +320,6 @@ $('addTo').onclick = () => { store.state.settings.addTo = store.state.settings.a
 const finish = (t, date, min) => change(() => { store.complete(t, date, min, today); });
 /** 색 꼬리: 안 끝낸 일은 지금 시간을 적고, 끝낸 일이나 지난 날의 일은 시간을 고르게 함 */
 function tail(t) {
-  if (t.cart) return change(() => { store.buy(t); });
   if (!t.doneAt && !(t.date && t.date < today)) return finish(t, today, nowMin());
   editing = t.id;
   $('hourName').textContent = `${t.title} · ${dayText(t.date, today).full}`;
@@ -383,7 +377,7 @@ document.addEventListener('click', (e) => {
   }
   if (b) {
     if (b.dataset.act === 'rollover') return rollover();
-    if (b.dataset.act === 'clearcart') return change(() => `산 것 ${store.clearBought()}개를 치웠어요`);
+    if (b.dataset.act === 'memo') return newMemo();
     const el = b.closest('[data-id]'), ro = routineAt(el.dataset.id);
     if (ro) return b.dataset.act === 'edit' ? openRoutine(ro.r) : routineTail(ro, el);
     const t = store.get(el.dataset.id);
@@ -395,11 +389,11 @@ document.addEventListener('click', (e) => {
     render(); renderChips();
     return $('q').focus({ preventScroll: !single.matches });
   }
-  if (e.target.matches('.slots[data-date], .slots[data-cart]')) {   // 빈 줄을 누르면 그 자리에 쓰기
+  if (e.target.closest('.slots[data-cart]')) return newMemo();
+  if (e.target.matches('.slots[data-date]')) {   // 빈 줄을 누르면 그 자리에 쓰기
     const { slots, row } = cellAt(e.target, e.clientX, e.clientY), { date } = slots.dataset;
-    const at = date ? { date, row } : { cart: true };
     if (panel === 'routine') setPanel('todo');   // 고른 자리에는 할 일을 적음
-    target = at;
+    target = { date, row };
     render(); renderChips(); $('q').focus({ preventScroll: !single.matches });
   }
 });
@@ -431,7 +425,7 @@ function startDrag(x, y) {
   document.body.append(ghost);
   document.body.classList.add('drag');
   press.el.classList.add('dragging');
-  drag = { id: press.el.dataset.id, ghost, dx: (press.x - r.x) * w / r.width, dy: press.y - r.y, w, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan') };
+  drag = { id: press.el.dataset.id, ghost, dx: (press.x - r.x) * w / r.width, dy: press.y - r.y, w, h: r.height, x, y, on: true, drop: null, edge: 0, edgeTimer: 0, edgeReady: false, released: false, plan: press.el.classList.contains('plan'), memo: press.el.classList.contains('memo') };
   if (press.touch) navigator.vibrate?.(12);
   dragMove();
   requestAnimationFrame(autoScroll);
@@ -463,6 +457,9 @@ function dragMove() {
   const near = flipping || drag.trash ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && !near.slots.dataset.date)) {
     let { slots, row, cols } = near;
+    const tall = drag.memo && slots.dataset.date ? store.MEMO_ROWS : 1;   // 포스트잇은 윗변이 닿은 줄부터
+    if (tall > 1) row = Math.max(0, Math.min(rowAt(slots, drag.y - drag.dy + 22), +slots.style.getPropertyValue('--n') - tall));
+    drag.ghost.firstChild.classList.toggle('post', tall > 1);
     const { date, stack } = slots.dataset, star = stack === 'pri', cart = !date && stack == null;
     if (cart) {                                  // 두 면에 이어진 칸에서 몇 번째인지. 끝보다 뒤에 놓으면 맨 끝으로
       const wide = +slots.dataset.wide, i = Math.min(Math.floor(row / cols) * wide + +slots.dataset.cart + row % cols, store.cart().filter((t) => t.id !== drag.id).length);
@@ -472,7 +469,7 @@ function dragMove() {
       row = Math.floor(i / wide) * cols + i % wide - from;
     } else if (!date) row = Math.min(row, store.stack(star).filter((t) => t.id !== drag.id).length);
     drag.drop ??= { date: date || null, row, star };
-    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
+    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}; --h:${tall}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;
@@ -550,7 +547,7 @@ document.addEventListener('pointercancel', (e) => { if (e.pointerId === press?.p
 $('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.preventDefault(); });
 
 /* ---------- 수정 창 (크롬 위젯과 같이 씀) ---------- */
-const openEdit = editor(change);
+const openEdit = editor(change), newMemo = () => openEdit({ memo: true, title: '', tag: store.tagFor('', cat), color: store.state.settings.color });
 /* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
 let wordWas = null;                              // 수정하는 중인 단어
 const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));
@@ -691,7 +688,7 @@ $('delRoutine').onclick = () => {
 /* ---------- 휴지통 보기 ---------- */
 function binWhere({ kind, item: t }) {
   if (kind === 'r') return `${store.FREQ[t.freq]} 루틴`;
-  return t.date ? `${dayName(t.date)}${t.doneAt ? ', 끝낸 일' : ''}` : t.cart ? '장바구니' : t.star ? '우선순위' : 'Todo 스택';
+  return t.date ? `${dayName(t.date)}${t.doneAt ? ', 끝낸 일' : ''}` : t.cart ? '비고' : t.star ? '우선순위' : 'Todo 스택';
 }
 function renderBin() {
   const list = store.binned();

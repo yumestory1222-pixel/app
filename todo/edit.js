@@ -107,7 +107,20 @@ export function palette(pick) {
     $('allColors').querySelector('[aria-pressed=true]').focus();
   };
   $('writerTail').onclick = open;
-  $('swatches').addEventListener('click', (e) => { if (e.target.closest('[data-palette]')) open(); });
+  const box = $('swatches');
+  let at = null;                                 // 고른 원의 자리. 고르면 색 단추를 다시 그리므로 자리로 기억
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-palette]')) return open();
+    const b = e.target.closest('[data-color]');
+    if (!b) return;
+    at = b.getBoundingClientRect();
+    box.classList.add('picked');                 // 고른 뒤에는 마우스가 다른 곳에 다녀올 때까지 커지지 않음
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (!at || (e.clientX >= at.left && e.clientX <= at.right && e.clientY >= at.top && e.clientY <= at.bottom)) return;
+    at = null;
+    box.classList.remove('picked');
+  });
   $('allColors').onclick = (e) => {
     const b = e.target.closest('[data-color]');
     if (b) { dlg.close(); pick(b.dataset.color); }
@@ -144,11 +157,74 @@ const HTML = `
         <button type="submit" class="primary">저장</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="memoDlg" aria-labelledby="memoTitle">
+    <form id="memoForm" method="dialog" autocomplete="off">
+      <h2 id="memoTitle"></h2>
+      <textarea name="text" rows="3" maxlength="200" placeholder="3줄까지 적을 수 있어요" aria-label="메모"></textarea>
+      <label>카테고리<select name="tag"></select></label>
+      <div class="swatches grid" id="memoColors" role="group" aria-label="메모 색"></div>
+      <div class="dlgbtns">
+        <button type="button" id="delMemo" class="danger">삭제</button>
+        <button type="button" class="ghost" data-close>취소</button>
+        <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
   </dialog>`;
+/** 메모 창. id가 없는 것을 주면 비고 칸에 새로 적음 */
+function memoEditor(change) {
+  const dlg = $('memoDlg'), f = $('memoForm').elements;
+  let id = null, color = '';
+  const render = () => {
+    const c = store.catOf({ tag: f.tag.value });
+    $('memoColors').innerHTML = colorGrid(color);
+    $('memoColors').hidden = !!c;
+    f.text.style.setProperty('--c', hexOf(c?.color ?? color));
+  };
+  f.tag.addEventListener('change', render);
+  f.text.addEventListener('beforeinput', (e) => {              // 넷째 줄은 만들지 않음
+    if (/^insert(LineBreak|Paragraph)$/.test(e.inputType) && f.text.value.split('\n').length >= store.MEMO_ROWS) e.preventDefault();
+  });
+  f.text.addEventListener('input', (e) => {                    // 여러 줄을 붙여 넣으면 넷째 줄부터는 셋째 줄에 이어 붙임
+    const l = f.text.value.split('\n');
+    if (l.length > store.MEMO_ROWS && !e.isComposing) f.text.value = [...l.slice(0, store.MEMO_ROWS - 1), l.slice(store.MEMO_ROWS - 1).join(' ')].join('\n');
+  });
+  f.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('memoForm').requestSubmit(); } });
+  $('memoColors').onclick = (e) => {
+    const b = e.target.closest('[data-color]');
+    if (b) { color = b.dataset.color; render(); $('memoColors').querySelector(`[data-color=${color}]`).focus(); }
+  };
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  $('memoForm').onsubmit = (e) => {
+    const fields = { title: f.text.value, tag: f.tag.value, color };
+    if (!fields.title.trim()) { e.preventDefault(); return f.text.focus(); }
+    change(() => {
+      const t = id && store.get(id);
+      if (t) store.edit(t, { ...t, ...fields }); else if (!id) store.add({ ...fields, cart: true });
+    });
+  };
+  $('delMemo').onclick = () => {
+    dlg.close();
+    if (store.get(id)) change(() => { const t = store.get(id); store.remove(id); return `“${short(t.title)}” 삭제했어요`; });
+  };
+  return (t) => {
+    id = t.id ?? null;
+    color = t.color;
+    $('memoTitle').textContent = id ? '메모 수정' : '메모 적기';
+    $('delMemo').hidden = !id;
+    f.text.value = t.title;
+    fillCats(f.tag, t.tag);
+    render();
+    dlg.showModal();
+    dlg.scrollTop = 0;
+    f.text.focus();
+  };
+}
 
-/** 창을 화면에 넣고, 스티커를 받아 여는 함수를 돌려줌. change(fn): 바꾸고 저장한 뒤 fn이 돌려준 말을 알림 */
+/** 창을 화면에 넣고, 스티커나 메모를 받아 여는 함수를 돌려줌. change(fn): 바꾸고 저장한 뒤 fn이 돌려준 말을 알림 */
 export function editor(change) {
   document.body.insertAdjacentHTML('beforeend', HTML);
+  const openMemo = memoEditor(change);
   const dlg = $('editDlg'), f = $('editForm').elements;
   let id = null, color = '';
   let links = [];                                // 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만
@@ -186,6 +262,7 @@ export function editor(change) {
     if (store.get(id)) change(() => { const t = store.get(id); if (!t) return ''; store.remove(id); return `“${short(t.title)}” 삭제했어요`; });
   };
   return (t) => {
+    if (t.memo) return openMemo(t);
     ({ id, color } = t);
     links = [...t.links];
     f.title.value = t.title;
@@ -197,7 +274,7 @@ export function editor(change) {
     f.note.value = t.note;
     f.star.checked = t.star;
     f.url.value = t.url || '';
-    $('editHint').textContent = t.cart ? '날짜를 넣으면 장바구니에서 그 날 일정으로 옮겨요.' : '날짜를 비우면 Todo 스택으로 돌아가요. 시각, 반복, 완료 표시는 지워져요.';
+    $('editHint').textContent = '날짜를 비우면 Todo 스택으로 돌아가요. 시각, 반복, 완료 표시는 지워져요.';
     $('linkMsg').textContent = '';
     renderColors();
     renderLinks();

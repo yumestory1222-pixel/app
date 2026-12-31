@@ -94,12 +94,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .swatches { display: flex; gap: 4px; }
 .swatches button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
 .swatches button::before { content: ''; width: 33px; height: 33px; border-radius: 17px; background: var(--c); box-shadow: inset 0 0 0 1px #0000000d; }
-.swatches button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--acc); }
+.swatches.grid button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--acc); }
 /* 전체 팔레트: 세로 한 줄이 한 계열 */
 .swatches.grid { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0 -4px; }
 .swatches.grid button { width: auto; height: auto; aspect-ratio: 1; padding: 3px; border-radius: 12px; }
 .swatches.grid button::before { width: 100%; height: 100%; border-radius: 9px; }
 .swatches button > *, .swatches button::before { grid-area: 1 / 1; }
+/* 입력 칸 아래의 색: 마우스를 올리면 1.5배, 고르면 원래 크기로 (고른 색은 입력 칸 꼬리에 보임) */
+.swatches:not(.grid) [data-color] > span, .swatches:not(.grid) [data-color]::before { transition: transform .18s cubic-bezier(.3, 1.4, .6, 1); }
+@media (hover: hover) { .swatches:not(.grid, .picked) [data-color]:hover { position: relative; z-index: 5; } .swatches:not(.grid, .picked) [data-color]:hover > span, .swatches:not(.grid, .picked) [data-color]:hover::before { transform: scale(1.5); } }
 .swatches span { z-index: 1; color: #1f1e1b; font-size: 12.5px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none; }
 .swatches.grid span { white-space: normal; max-width: 100%; max-height: 2.3em; overflow: hidden; padding: 0 1px; color: #1f1e1b; font-size: 11px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; text-align: center; word-break: break-all; }   /* 이 색을 쓰는 카테고리 */
 .swatches.grid span.icon { font-size: 20px; line-height: 1.1; white-space: nowrap; }
@@ -164,8 +167,8 @@ button.chip:hover { background: #fff; }
 /* 가로줄은 면 전체에 한 번에 */
 .page .cols { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 var(--head) no-repeat; }
 .hours i { position: absolute; left: 16px; top: calc(var(--head) + var(--r) * var(--row) + 4px); font: 400 10px/1 var(--sans); color: var(--print); }
-/* 장바구니. 넓은 화면에서는 두 면의 테두리가 책 가운데에서 이어져 한 칸으로 보임 */
-.cart { --tail: calc(42px * var(--fs)); position: relative; margin-top: 5px; }
+/* 비고: 메모를 적어 두는 칸. 넓은 화면에서는 두 면의 테두리가 책 가운데에서 이어져 한 칸으로 보임 */
+.cart { --memo: calc(var(--row) * 2); position: relative; margin-top: 5px; }
 .cart::before { content: ''; position: absolute; inset: 0 -4px -3px; border-radius: 16px; background: color-mix(in srgb, var(--acc) 9%, transparent); pointer-events: none; }
 .page.left .cart::before { right: -14px; border-radius: 16px 0 0 16px; }
 .page.right .cart::before { left: -14px; border-radius: 0 16px 16px 0; }
@@ -173,9 +176,18 @@ button.chip:hover { background: #fff; }
 .cart h3 { margin: 0; font-size: 13.5px; line-height: 1.2; color: var(--acc); }
 .cart header button { margin-left: auto; min-height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; font-weight: 500; color: var(--acc); background: #ffffff99; }
 .cart header button:hover { background: #fff; }
-.book .cart .stk, .cart .dropmark, .cart .target { left: calc(var(--k) * 100% / 3); right: auto; width: calc(100% / 3 - 5px); }
-.book .cart .ttl { font-size: calc(18.5px * var(--ts)); } .book .cart .ttl.long { font-size: calc(16.5px * var(--ts)); }
-.cart .slots { background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)) 0 0 / 100% calc(100% - 1px) no-repeat; }
+.book .cart .stk, .cart .dropmark { left: calc(var(--k) * 100% / var(--cols)); right: auto; width: calc(100% / var(--cols) - 5px); }
+.cart .slots { --row: var(--memo); cursor: pointer; }
+/* 메모: 비고 칸에서는 흰 카드, 날짜에 붙이면 세 줄 높이의 포스트잇 */
+.stk.memo .txt { padding: 9px 12px 4px 10px; border-radius: var(--sr); display: flex; }
+.memo .clip { -webkit-line-clamp: 4; }
+.book .memo .ttl, .ghost-stk .memo .ttl, .memo .ttl { white-space: pre-line; overflow-wrap: anywhere; font-size: calc(18px * var(--ts)); line-height: 1.12; }
+.memo::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 7px; border-radius: 0 var(--sr) var(--sr) 0; background: var(--c); pointer-events: none; }
+.memo.post { height: calc(var(--row) * 3 - 5px); background: linear-gradient(#0000000d, transparent 14px), var(--c); border-radius: 1px 1px 12px 1px; box-shadow: 0 1px 2px #0000002e, 0 5px 9px -3px #00000040; }
+.stk.memo.post .txt { background: none; color: #1b1a17; padding: 10px 8px 6px 10px; }
+.memo.post .clip { -webkit-line-clamp: 5; }
+.memo.post .lnk { color: inherit; } .memo.post .lnk:hover { background: #ffffff80; }
+.memo.post::after { top: auto; width: 13px; height: 13px; border-radius: 3px 0 12px 0; background: linear-gradient(135deg, #ffffffb3 45%, #0000001f); }   /* 접힌 귀퉁이 */
 .page footer { height: 46px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 48px; }
 .page.right footer { justify-content: flex-end; }
 .corner { position: absolute; bottom: 0; width: 50px; height: 50px; z-index: 3; }
@@ -220,13 +232,13 @@ button.chip:hover { background: #fff; }
 .stk .tail { width: var(--tail); flex: none; background: var(--c); border-radius: 0 var(--sr) var(--sr) 0; font-family: var(--hand); font-size: calc(20px * var(--ts)); font-weight: 700; white-space: nowrap; color: #1b1a17; }
 .stk .tail:empty:hover::before, .stk .tail:empty:focus-visible::before { content: '✓'; opacity: .55; }
 /* 끝낸 루틴은 흐리게, 다이어리에 미리 보이는 루틴은 점선 */
-.rtn.done .ttl, .stk.got .ttl { text-decoration: line-through; color: #6b6860; }
-.rtn.done .tail, .stk.got .tail { opacity: .65; }
+.rtn.done .ttl { text-decoration: line-through; color: #6b6860; }
+.rtn.done .tail { opacity: .65; }
 .stk.plan { background: #ffffff99; box-shadow: none; outline: 1.5px dashed color-mix(in srgb, var(--c) 72%, #000); outline-offset: -1.5px; }
 .stk.plan .tail { background: color-mix(in srgb, var(--c) 45%, transparent); }
 .stk:hover { z-index: 2; box-shadow: 0 0 0 .5px #0000001a, 0 3px 10px #0000002e; }
 .stk.dragging { opacity: .3; }
-.target, .dropmark { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) - 3px); border: 2px solid var(--blue); border-radius: var(--sr); background: color-mix(in srgb, var(--blue) 12%, transparent); pointer-events: none; z-index: 4; }
+.target, .dropmark { position: absolute; left: 0; right: 5px; top: calc(var(--r) * var(--row) + 1px); height: calc(var(--row) * var(--h, 1) - 3px); border: 2px solid var(--blue); border-radius: var(--sr); background: color-mix(in srgb, var(--blue) 12%, transparent); pointer-events: none; z-index: 4; }
 .ghost-stk { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; border-radius: var(--sr); box-shadow: 0 14px 34px #0000004d; }
 .ghost-stk .stk { top: 0; right: 0; height: 100%; }
 .ghost-stk .txt { background: #fff; }
@@ -292,6 +304,7 @@ dialog label:not(.ghost) { display: flex; flex-direction: column; gap: 5px; font
 dialog input:not([type=checkbox], [type=file]), dialog select, dialog textarea { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; color: var(--ink); background: #fff; border: 0; border-radius: 12px; padding: 9px 13px; }
 dialog select { appearance: none; -webkit-appearance: none; padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.500 6.500 3.500-3.500 3.500 3.500M2.500 11.500 6 15l3.500-3.500'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 18px; }
 dialog textarea { resize: vertical; }
+#memoForm textarea { height: 104px; resize: none; line-height: 1.5; font-size: 18px; background: linear-gradient(#0000000d, transparent 14px), var(--c); }
 dialog label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); }
 .check input { appearance: none; -webkit-appearance: none; position: relative; width: 51px; height: 31px; margin: 0; flex: none; border-radius: 16px; background: #78788052; transition: background .2s; cursor: pointer; }   /* 스위치 */
 .check input::before { content: ''; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 2px 5px #0000003d; transition: transform .2s; }
@@ -397,8 +410,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .book .stk .txt { padding: 0 2px 0 6px; }
   .book .ttl { font-size: calc(17px * var(--ts)); } .book .ttl.long { font-size: calc(15.5px * var(--ts)); }
   .book .stk .tail { font-size: calc(16.5px * var(--ts)); }
-  .cart { --tail: calc(30px * var(--fs)); }
-  .book .cart .ttl, .book .cart .ttl.long { font-size: calc(16px * var(--ts)); }
+  .book .memo .ttl { font-size: calc(16px * var(--ts)); }
   .todotop { --tail: calc(56px * var(--fs)); padding: 0 8px 4px; margin-bottom: 14px; }
   .todotop .ttl, .todotop .ttl.long { font-size: calc(17px * var(--ts)); }
 }
@@ -427,9 +439,6 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .cols { grid-template-columns: minmax(0, 1fr); }
   .page, .page.left, .page.right { border-radius: 17px; padding: 0 5px; }
   .page.right .cart::before { inset: 0 -1px -3px; border-radius: 14px; }
-  .cart { --tail: calc(32px * var(--fs)); }
-  .cart .stk .txt { padding: 0 2px 0 5px; }
-  .book .cart .ttl, .book .cart .ttl.long { font-size: calc(15.5px * var(--ts)); }
   .daycol h2 { padding: 0 0 10px 12px; }
   .month, .month.same { display: block; top: 12px; left: 16px; font-size: 34px; }   /* 하루씩 보이므로 늘 표시 */
   .hours i { left: 6px; font-size: 9px; }
