@@ -83,6 +83,12 @@ export function fillCats(select, tag = '') {
   select.innerHTML = '<option value="">없음 (색 직접 고르기)</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
   select.value = tag;
 }
+/** 입력 칸 꼬리: 새 스티커의 색과, 들어갈 카테고리의 이모티콘이나 첫 글자 */
+export function paintTail(tag) {
+  const c = store.catOf({ tag }), tail = $('writerTail');
+  tail.style.setProperty('--c', hexOf(c?.color ?? store.state.settings.color));
+  tail.innerHTML = c ? `<span aria-hidden="true">${esc(store.markOf(c))}</span>` : '';
+}
 /** 모든 색. 카테고리가 쓰는 색에는 그 이모티콘을, 없으면 이름을 보임. 여럿이면 첫 카테고리와 나머지 수 */
 export const colorGrid = (cur) => ALL.map((c) => {
   const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));

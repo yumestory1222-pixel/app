@@ -182,6 +182,8 @@ export function saveLink(word, url, was = word) {
 export function removeLink(word) { state.links = state.links.filter((l) => l.word !== word); }
 /** 스티커·루틴이 속한 카테고리와 보일 색 */
 export const catOf = (it) => (it.tag ? state.cats.find((c) => c.name === it.tag) : undefined);
+/** 새 스티커가 들어갈 카테고리: 적은 #이름, 보고 있는 탭, 고른 색을 쓰는 (첫) 카테고리 순 */
+export const tagFor = (typed, tab) => typed || tab || state.cats.find((c) => c.color === state.settings.color)?.name || '';
 export const colorOf = (it) => catOf(it)?.color ?? it.color;
 /** 카테고리를 넣거나 고침. was는 수정 전 이름. 이름을 바꾸면 거기 속한 것도 따라감. icon을 안 주면 있던 이모티콘 그대로 */
 export function saveCat(name, color, was = '', icon = state.cats.find((c) => c.name === (was || name))?.icon) {

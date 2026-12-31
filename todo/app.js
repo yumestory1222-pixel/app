@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
-import { hexOf, PALETTE } from './colors.js';
-import { ALL, catPills, colorGrid, editor, fillCats, quickColors, tabDrag } from './edit.js';
+import { hexOf } from './colors.js';
+import { ALL, catPills, colorGrid, editor, fillCats, paintTail, quickColors, tabDrag } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -54,12 +54,11 @@ function render() {
   $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 수정" aria-label="카테고리 만들고 수정">+<span> 카테고리</span></button>`;
-  paintTail();
+  showTail();
   $('swatches').innerHTML = `${quickColors(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
 
-/** 적는 중인 스티커의 색을 입력 칸 꼬리에 보임 */
-function paintTail() { $('writer').style.setProperty('--c', hexOf(store.colorOf({ tag: (panel !== 'routine' && readInput().tag) || cat, color: store.state.settings.color }))); }
+const showTail = () => paintTail(store.tagFor(panel !== 'routine' && readInput().tag, cat));
 
 /* ---------- 책장 넘기기 ---------- */
 /** date가 있는 곳을 펼침. 넓은 화면은 그 주, 휴대폰은 그 날 */
@@ -227,7 +226,7 @@ function setPanel(id) {
   renderChips();
 }
 function renderChips() {
-  paintTail();
+  showTail();
   $('writer').classList.toggle('pri-on', panel !== 'routine' && !!readInput().star);   // 우선순위로 적는 중이면 빨간 테두리
   if (panel === 'routine') {
     const r = readRoutine();
@@ -287,16 +286,16 @@ $('addForm').onsubmit = (e) => {
     $('q').value = '';
     skip = new Set();
     when = { freq: r.freq, dows: r.dows, md: r.md };   // 같은 주기로 이어서 적기 쉽게
-    change(() => { store.saveRoutine({ ...r, title: r.title || raw, tag: cat, color: store.state.settings.color }); return ''; });
+    change(() => { store.saveRoutine({ ...r, title: r.title || raw, tag: store.tagFor('', cat), color: store.state.settings.color }); return ''; });
     return renderChips();
   }
   const p = readInput(), at = target;
   $('q').value = '';
   skip = new Set();
-  if (at?.cart) change(() => { store.add({ title: raw, cart: true, tag: cat, color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
+  if (at?.cart) change(() => { store.add({ title: raw, cart: true, tag: store.tagFor('', cat), color: store.state.settings.color }); });   // 이어서 담기 쉽게 자리를 그대로 둠
   else target = null, change(() => {
     const here = at?.date === p.date;             // 다른 날짜를 적었으면 고른 자리 대신 그 날에
-    reveal(store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color }, at && here ? at.row : null));
+    reveal(store.add({ ...p, title: p.title || raw, tag: store.tagFor(p.tag, cat), color: store.state.settings.color }, at && here ? at.row : null));
   });
   renderChips();
 };
