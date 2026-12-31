@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf } from './colors.js';
-import { ALL, catPills, colorGrid, editor, fillCats, paintTail, quickColors, tabDrag } from './edit.js';
+import { ALL, catPills, colorGrid, editor, fillCats, paintTail, palette, quickColors, tabDrag } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -55,7 +55,7 @@ function render() {
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 수정" aria-label="카테고리 만들고 수정">+<span> 카테고리</span></button>`;
   showTail();
-  $('swatches').innerHTML = `${quickColors(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
+  $('swatches').innerHTML = quickColors(quick, cat ? '' : color);
 }
 
 const showTail = () => paintTail(store.tagFor(panel !== 'routine' && readInput().tag, cat));
@@ -300,7 +300,6 @@ $('addForm').onsubmit = (e) => {
   renderChips();
 };
 $('swatches').onclick = (e) => {
-  if (e.target.closest('[data-palette]')) return openPalette();
   const b = e.target.closest('[data-color]');
   if (b) useColor(b.dataset.color);
 };
@@ -308,16 +307,7 @@ const coarse = matchMedia('(pointer: coarse)');
 /** 방금 생긴 것이 보고 있는 탭에 없으면 그 카테고리 탭(없으면 전체)으로 옮겨 보여 줌 */
 function reveal(it) { if (it && !store.seen(it)) cat = store.catOf(it)?.name ?? ''; }
 function useColor(c) { cat = ''; store.pickColor(c); store.save(); render(); $('q').focus(); }
-function openPalette() {
-  $('allColors').innerHTML = colorGrid(store.state.settings.color);
-  $('colorDlg').showModal();
-  $('allColors').querySelector('[aria-pressed=true]').focus();
-}
-$('writerTail').onclick = openPalette;
-$('allColors').onclick = (e) => {
-  const b = e.target.closest('[data-color]');
-  if (b) { $('colorDlg').close(); useColor(b.dataset.color); }
-};
+palette(useColor);
 tabDrag($('cats'), (names) => change(() => { store.orderCats(names); }));
 $('cats').onclick = (e) => {
   if (e.target.closest('[data-cats]')) { fillCat(); return $('catDlg').showModal(); }

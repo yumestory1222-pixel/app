@@ -14,7 +14,7 @@
   <form id="addForm" autocomplete="off">
     <div class="writer">
       <input id="q" enterkeyhint="done" maxlength="300" placeholder="할 일 적기 (예: 내일 3시 치과)" aria-label="할 일 입력" aria-describedby="chips" autofocus>
-      <span class="tail" id="writerTail"></span>
+      <button type="button" class="tail" id="writerTail" aria-label="스티커 색 고르기" title="스티커 색 고르기"></button>
     </div>
     <button type="submit" class="primary">붙이기</button>
   </form>
@@ -25,6 +25,11 @@
   <div id="chips" class="chips" aria-live="polite"></div>
   <div id="cats" class="cats" role="group" aria-label="카테고리"></div>
   <main id="list" class="sheet"></main>
+  <dialog id="colorDlg" aria-labelledby="colorTitle">
+    <h2 id="colorTitle">스티커 색 고르기</h2>
+    <div class="swatches grid" id="allColors" role="group" aria-label="스티커 색"></div>
+    <div class="dlgbtns"><button class="ghost" data-close>닫기</button></div>
+  </dialog>
   <div id="toast" class="toast" role="status" hidden><span></span><button id="undo">되돌리기</button></div>
   <script type="module" src="widget.js"></script>
 </body>

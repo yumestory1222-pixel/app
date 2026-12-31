@@ -94,11 +94,26 @@ export const colorGrid = (cur) => ALL.map((c) => {
   const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));
   return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span${cats[0].icon ? ' class="icon"' : ''}>${esc(cats[0].icon || cats[0].name)}${cats[1] ? `<small>+${cats.length - 1}</small>` : ''}</span>`}</button>`;
 }).join('');
-/** 입력 칸 아래의 자주 쓰는 색. 카테고리가 쓰는 색에는 그 이모티콘이나 이름 첫 글자를 보임 */
+/** 입력 칸 아래의 자주 쓰는 색과 모든 색을 여는 +. 카테고리가 쓰는 색에는 그 이모티콘이나 이름 첫 글자를 보임 */
 export const quickColors = (list, cur) => list.map((c) => {
   const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));
   return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span aria-hidden="true">${esc(store.markOf(cats[0]))}</span>`}</button>`;
-}).join('');
+}).join('') + '<button type="button" class="more" data-palette aria-label="색 모두 보기" title="색 모두 보기">+</button>';
+/** 모든 색을 고르는 창. 입력 칸 꼬리나 +를 누르면 열리고, 고르면 pick(색) */
+export function palette(pick) {
+  const dlg = $('colorDlg'), open = () => {
+    $('allColors').innerHTML = colorGrid(store.state.settings.color);
+    dlg.showModal();
+    $('allColors').querySelector('[aria-pressed=true]').focus();
+  };
+  $('writerTail').onclick = open;
+  $('swatches').addEventListener('click', (e) => { if (e.target.closest('[data-palette]')) open(); });
+  $('allColors').onclick = (e) => {
+    const b = e.target.closest('[data-color]');
+    if (b) { dlg.close(); pick(b.dataset.color); }
+  };
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+}
 
 const HTML = `
   <dialog id="editDlg" aria-labelledby="editTitle">
