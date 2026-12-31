@@ -16,6 +16,7 @@ let week = monday(today);                        // 펼친 주의 월요일
 let day = today;                                 // 휴대폰에서 보이는 날
 let target = null;                               // 빈 줄을 눌러 고른 자리 {date, row}, 장바구니면 {cart: true}
 let skip = new Set();                            // 입력 해석에서 끈 종류
+let priOn = false;                               // 우선순위 칸을 눌러 켬. 다시 누를 때까지 적는 것마다 우선순위
 let undoSnap = null;
 let toastTimer = 0;
 let editing = null, editColor = '';
@@ -189,6 +190,7 @@ function readInput() {
   const p = parse($('q').value, today, skip);
   if (!p.date && !p.found.includes('date')) p.date = target?.date ?? (p.time != null || p.repeat ? today : null);
   if (!p.date && (p.time != null || p.repeat)) p.date = today;
+  p.star ||= priOn;
   return p;
 }
 /** 루틴 스택을 볼 때의 입력: "매주 월요일 9시 분리수거"처럼 적거나 아래 버튼으로 주기를 고름 */
@@ -239,7 +241,7 @@ function renderChips() {
     return;
   }
   if (!$('q').value.trim()) {
-    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${esc(dayName(target.date))} 빈 줄에 붙여요</button>` : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
+    $('chips').innerHTML = target ? `<button type="button" class="chip" data-untarget aria-label="고른 자리 취소">${esc(dayName(target.date))} 빈 줄에 붙여요</button>` : priOn ? '우선순위 칸에 쌓여요. 칸을 다시 누르면 꺼져요.' : 'Todo 스택에 쌓여요. 빈 줄을 누르면 그 자리에 붙어요.';
     return;
   }
   const chip = (kind, text) => (p.found.includes(kind)
@@ -387,13 +389,11 @@ document.addEventListener('click', (e) => {
     const t = store.get(el.dataset.id);
     return b.dataset.act === 'edit' ? openEdit(t) : tail(t);
   }
-  if (e.target.matches('.slots[data-stack=pri]')) {   // 우선순위 칸의 빈 곳을 누르면 "!"(중요)를 붙여 쓰기
+  if (e.target.matches('.slots[data-stack=pri]')) {   // 우선순위 칸의 빈 곳을 누르면 우선순위로 적기를 켜고 끔
     target = null;
-    skip.delete('star');
-    if (!readInput().star) $('q').value = `! ${$('q').value}`;
+    priOn = !priOn;
     render(); renderChips();
-    $('q').focus({ preventScroll: !single.matches });
-    return $('q').setSelectionRange($('q').value.length, $('q').value.length);
+    return $('q').focus({ preventScroll: !single.matches });
   }
   if (e.target.matches('.slots[data-date], .slots[data-cart]')) {   // 빈 줄을 누르면 그 자리에 쓰기
     const { slots, row } = cellAt(e.target, e.clientX, e.clientY), { date } = slots.dataset;
