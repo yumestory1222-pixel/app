@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf, PALETTE } from './colors.js';
-import { ALL, catPills, colorGrid, editor, fillCats, swatches, tabDrag } from './edit.js';
+import { ALL, catPills, colorGrid, editor, fillCats, quickColors, tabDrag } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -55,7 +55,7 @@ function render() {
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
   $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 고치기" aria-label="카테고리 만들고 고치기">+<span> 카테고리</span></button>`;
   paintTail();
-  $('swatches').innerHTML = `${swatches(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
+  $('swatches').innerHTML = `${quickColors(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
 
 /** 적는 중인 스티커의 색을 입력 칸 꼬리에 보임 */
@@ -602,17 +602,28 @@ $('wordList').onclick = (e) => {
 };
 
 /* ---------- 카테고리 창 ---------- */
-let catWas = '', catColor = '';                  // 고치는 중인 카테고리와 고른 색
+let catWas = '', catColor = '', catIcon = '';    // 고치는 중인 카테고리와 고른 색, 이모티콘
+const ICONS = [...'💼🏠💪📚👥💰🛒🏥💊🐶👶🎂🍚☕🧹🚗✈️🎬🎮🎨🎵📞💻✏️📌⭐❤️🌱🔥🙏'.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)].map(String);
 function renderCats() {
   const all = [...store.state.tasks, ...store.state.routines];
-  $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}"></i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
+  $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}">${esc(store.markOf(c))}</i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
     <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 고치기">고치기</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
   $('catColors').innerHTML = colorGrid(catColor);
+  $('catIcon').textContent = catIcon || '🙂';
+  $('catIcon').classList.toggle('none', !catIcon);
+  $('iconList').innerHTML = `<button type="button" data-icon="" aria-pressed="${!catIcon}">없음</button>` + ICONS.map((x) => `<button type="button" data-icon="${x}" aria-pressed="${x === catIcon}">${x}</button>`).join('');
   $('saveCat').textContent = catWas ? '저장' : '추가';
+}
+function openIcons(on) {
+  $('iconBox').hidden = !on;
+  $('catIcon').setAttribute('aria-expanded', on);
+  $('catForm').elements.icon.value = catIcon && !ICONS.includes(catIcon) ? catIcon : '';
 }
 function fillCat(c) {
   const used = store.state.cats.map((x) => x.color);
   catWas = c?.name ?? '';
+  catIcon = c?.icon ?? '';
+  openIcons(false);
   catColor = c?.color ?? [...store.state.settings.quick, ...ALL].find((x) => !used.includes(x)) ?? ALL[0];   // 새 카테고리는 아직 안 쓴 색으로
   $('catForm').elements.name.value = catWas;
   $('catMsg').textContent = '';
@@ -625,14 +636,23 @@ $('catForm').onsubmit = (e) => {
   $('catMsg').textContent = wrong;
   if (wrong) return f.focus();
   if (cat && cat === catWas) cat = name;
-  change(() => { store.saveCat(name, catColor, catWas); });
+  change(() => { store.saveCat(name, catColor, catWas, catIcon); });
   fillCat();
   f.focus();
 };
-$('catForm').oninput = () => { $('catMsg').textContent = ''; };
+$('catForm').oninput = (e) => {
+  $('catMsg').textContent = '';
+  if (e.target.name !== 'icon' || e.isComposing) return;
+  const v = e.target.value.trim();
+  catIcon = store.iconOf(v);
+  if (v && !catIcon) $('catMsg').textContent = '이모티콘을 넣어 주세요. 비워 두면 이름 첫 글자가 보여요.';
+  renderCats();
+};
+$('catIcon').onclick = () => openIcons($('iconBox').hidden);
 $('catForm').onclick = (e) => {
-  const b = e.target.closest('[data-color], [data-fixcat], [data-uncat]');
+  const b = e.target.closest('[data-color], [data-icon], [data-fixcat], [data-uncat]');
   if (!b) return;
+  if (b.dataset.icon != null) { catIcon = b.dataset.icon; $('catMsg').textContent = ''; openIcons(false); renderCats(); return $('catIcon').focus(); }
   if (b.dataset.color) { catColor = b.dataset.color; renderCats(); return $('catColors').querySelector(`[data-color=${catColor}]`).focus(); }
   if (b.dataset.fixcat) { fillCat(store.state.cats[b.dataset.fixcat]); return $('catForm').elements.name.focus(); }
   const { name } = store.state.cats[b.dataset.uncat];

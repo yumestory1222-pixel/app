@@ -1,5 +1,5 @@
 // 기기 연동에서 합치는 규칙. 화면·네트워크와는 무관합니다.
-// 할 일과 루틴은 하나씩(t:번호, r:번호), 스택 순서(order), 단어 링크(links), 카테고리(cats), 휴지통(bin), 꾸미기(look)는 한 묶음으로 주고받습니다.
+// 할 일과 루틴은 하나씩(t:번호, r:번호), 스택 순서(order), 단어 링크(links), 카테고리(cats)와 그 이모티콘(icons), 휴지통(bin), 꾸미기(look)는 한 묶음으로 주고받습니다.
 import { cleanBin, cleanRoutine, cleanTask, sanitize } from './store.js';
 
 const lookOf = (settings) => sanitize({ tasks: [], settings }).settings;
@@ -18,6 +18,8 @@ export function itemsOf(state) {
   if (order.length) m.set('order', order);
   if (state.links.length) m.set('links', Object.fromEntries(state.links.map((l) => [l.word, l.url])));
   if (state.cats.length) m.set('cats', Object.fromEntries(state.cats.map((c) => [catKey(c.name), c.color])));
+  const icons = state.cats.filter((c) => c.icon).map((c) => [catKey(c.name), c.icon]).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (icons.length) m.set('icons', Object.fromEntries(icons));  // cats에 같이 넣으면 예전 판을 띄워 둔 기기가 카테고리를 못 읽음
   m.set('bin', binMap(state.bin));
   m.set('look', state.settings);
   return m;
@@ -32,7 +34,7 @@ export function stateOf(items) {
     tasks: [...tasks.filter((t) => !t.date).sort(byOrder), ...tasks.filter((t) => t.date).sort((a, b) => (a.id < b.id ? -1 : 1))],
     routines: pick('r:').sort(byOrder),
     links: Object.entries(items.get('links') || {}).map(([word, url]) => ({ word, url })),
-    cats: Object.entries(items.get('cats') || {}).map(([name, color]) => ({ name: name.replace(/^#/, ''), color })),
+    cats: Object.entries(items.get('cats') || {}).map(([name, color]) => ({ name: name.replace(/^#/, ''), color, ...(items.get('icons')?.[name] && { icon: items.get('icons')[name] }) })),
     bin: cleanBin(Object.values(items.get('bin') || {})),
     settings: items.get('look') || PLAIN,
   };
@@ -43,7 +45,7 @@ export function cleanItem(key, json) {
   try { v = JSON.parse(json); } catch { return undefined; }
   if (key === 'order') return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : undefined;
   if (key === 'cats' && v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).map(([k, c]) => [catKey(k), c]));
-  if (key === 'links' || key === 'cats') return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
+  if (key === 'links' || key === 'cats' || key === 'icons') return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
   if (key === 'bin') return v && typeof v === 'object' ? binMap(cleanBin(Object.values(v))) : undefined;
   if (key === 'look') return v && typeof v === 'object' ? lookOf(v) : undefined;
   const c = key.startsWith('t:') ? cleanTask(v) : key.startsWith('r:') ? cleanRoutine(v) : null;
@@ -59,7 +61,7 @@ export function merge(key, base, mine, theirs) {
   if (!mine || !theirs) return mine || theirs;                 // 한쪽은 지우고 한쪽은 고쳤으면 남김
   if (key === 'order') return [...(base ? mine : theirs), ...(base ? theirs : mine).filter((id) => !(base ? mine : theirs).includes(id) && !base?.includes(id))];
   if (!base && key === 'look') base = Object.fromEntries(Object.keys(PLAIN).map((k) => [k, same(theirs[k], PLAIN[k]) ? PLAIN[k] : mine[k]]));   // 처음 맞출 때: 기본값보다 직접 바꾼 것이, 둘 다 바꿨으면 먼저 연동한 것이 이김
-  if (!base) return key === 'links' || key === 'cats' || key === 'bin' ? { ...mine, ...theirs } : theirs;
+  if (!base) return key === 'links' || key === 'cats' || key === 'icons' || key === 'bin' ? { ...mine, ...theirs } : theirs;
   const out = {}, moved = PLACE.some((k) => !same(mine[k], base[k]));
   for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
     const local = key.startsWith('t:') && PLACE.includes(k) ? moved : !same(mine[k], base[k]);

@@ -3,6 +3,7 @@ import { CONFIG } from './firebase-config.js';
 import * as store from './store.js';
 import { cleanItem, itemsOf, merge, stateOf } from './sync-core.js';
 
+const SHAPE = 2;                                 // 주고받는 종류가 늘면 올림. 예전 판이 모르고 지나친 것을 다시 받음
 const META_KEY = 'todo-stack-sync-v1';           // {on, uid, email, cursor: 여기까지 받음, base: 마지막으로 맞춘 값들}
 export const available = !!CONFIG;
 export let status = { kind: 'off', email: '' };  // off | wait | ok | offline | login | error
@@ -64,7 +65,7 @@ function onUser(user) {
   const m = meta();
   if (!user) return say(m.on ? 'login' : 'off');
   // 다른 계정이면 처음부터: 이 기기의 할 일과 그 계정의 할 일을 합침
-  saveMeta({ ...(m.uid === user.uid ? m : { cursor: 0, base: {} }), on: true, uid: user.uid, email: user.email || '' });
+  saveMeta({ ...(m.uid === user.uid ? { ...m, cursor: m.shape === SHAPE ? m.cursor : 0 } : { cursor: 0, base: {} }), shape: SHAPE, on: true, uid: user.uid, email: user.email || '' });
   say('wait');
   // 탭을 여러 개 열어도 한 탭만 주고받음. 나머지는 localStorage로 바로 바뀜
   const me = user.uid;
