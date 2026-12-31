@@ -53,7 +53,7 @@ export function cleanItem(key, json) {
 }
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const PLACE = ['date', 'cart', 'row', 'time', 'doneAt', 'slot', 'nextId'];   // 따로 섞이면 안 되는 항목
+const PLACE = ['date', 'cart', 'memo', 'row', 'time', 'doneAt', 'slot', 'nextId'];   // 따로 섞이면 안 되는 항목
 /** 마지막으로 맞춘 값(base)에서 이 기기(mine)와 다른 기기(theirs)가 각각 바꾼 것을 합침. null은 없음(지움) */
 export function merge(key, base, mine, theirs) {
   if (same(mine, theirs) || same(mine, base)) return theirs;
