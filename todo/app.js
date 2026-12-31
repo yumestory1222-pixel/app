@@ -53,7 +53,7 @@ function render() {
   $('addTo').hidden = panel === 'routine';
   $('q').placeholder = panel === 'routine' ? '루틴 적기 (예: 물 마시기)' : target?.cart ? '장바구니에 담기 (예: 우유)' : '할 일 적기 (예: 내일 3시 치과 #개인)';
   $('addTo').textContent = addTo === 'top' ? '스택 맨 위에 쌓기' : '스택 맨 아래에 쌓기';
-  $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 고치기" aria-label="카테고리 만들고 고치기">+<span> 카테고리</span></button>`;
+  $('cats').innerHTML = `${catPills(cat)}<button type="button" class="cat more" data-cats title="카테고리 만들고 수정" aria-label="카테고리 만들고 수정">+<span> 카테고리</span></button>`;
   paintTail();
   $('swatches').innerHTML = `${quickColors(quick, cat ? '' : color)}<button type="button" class="more" data-palette aria-label="색 모두 보기">+</button>`;
 }
@@ -563,12 +563,12 @@ $('stage').addEventListener('contextmenu', (e) => { if (press?.touch || drag) e.
 /* ---------- 수정 창 (크롬 위젯과 같이 씀) ---------- */
 const openEdit = editor(change);
 /* ---------- 단어 링크 창: 등록한 단어는 모든 스티커에 자동으로 링크가 달림 ---------- */
-let wordWas = null;                              // 고치는 중인 단어
+let wordWas = null;                              // 수정하는 중인 단어
 const bare = (url) => esc(url.replace(/^https?:\/\/(www\.)?/, ''));
 function renderWords() {
   const all = [...store.state.tasks, ...store.state.routines];
   $('wordList').innerHTML = store.state.links.map((l, i) => `<li${l.word === wordWas ? ' class="on"' : ''}><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${bare(l.url)} · ${all.filter((t) => t.title.includes(l.word)).length}곳</span>
-    <button type="button" data-word="${i}" class="fix">고치기</button><button type="button" data-unword="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('') || '<li class="muted">아직 등록한 단어가 없어요.</li>';
+    <button type="button" data-word="${i}" class="fix">수정</button><button type="button" data-unword="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('') || '<li class="muted">아직 등록한 단어가 없어요.</li>';
   $('saveWord').textContent = wordWas == null ? '추가' : '저장';
 }
 function fillWord(l) {
@@ -602,12 +602,12 @@ $('wordList').onclick = (e) => {
 };
 
 /* ---------- 카테고리 창 ---------- */
-let catWas = '', catColor = '', catIcon = '';    // 고치는 중인 카테고리와 고른 색, 이모티콘
+let catWas = '', catColor = '', catIcon = '';    // 수정하는 중인 카테고리와 고른 색, 이모티콘
 const ICONS = [...'💼🏠💪📚👥💰🛒🏥💊🐶👶🎂🍚☕🧹🚗✈️🎬🎮🎨🎵📞💻✏️📌⭐❤️🌱🔥🙏'.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)].map(String);
 function renderCats() {
   const all = [...store.state.tasks, ...store.state.routines];
   $('catList').innerHTML = store.state.cats.map((c, i) => `<li${c.name === catWas ? ' class="on"' : ''}><i style="--c:${hexOf(c.color)}">${esc(store.markOf(c))}</i><b>${esc(c.name)}</b><span>${all.filter((t) => t.tag === c.name).length}개</span>
-    <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 고치기">고치기</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
+    <button type="button" data-fixcat="${i}" class="fix" aria-label="${esc(c.name)} 수정">수정</button><button type="button" data-uncat="${i}" aria-label="${esc(c.name)} 카테고리 지우기">×</button></li>`).join('') || '<li class="muted">아직 만든 카테고리가 없어요.</li>';
   $('catColors').innerHTML = colorGrid(catColor);
   $('catIcon').textContent = catIcon || '🙂';
   $('catIcon').classList.toggle('none', !catIcon);
