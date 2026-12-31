@@ -27,8 +27,8 @@ export function tabDrag(box, done) {
     if (!p.tab.isConnected) { p = null; return; }              // 끄는 사이 다른 기기의 내용으로 다시 그려짐
     const { tab } = p, w = tab.offsetWidth, all = tabs(), last = all.at(-1);
     const x = Math.max(all[0].offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, p.x - p.dx - box.getBoundingClientRect().left + box.scrollLeft));
-    for (let i = all.indexOf(tab); i > 0 && x + w / 2 < mid(all[i - 1]) + 2; i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
-    for (let i = all.indexOf(tab); i < all.length - 1 && x + w / 2 > mid(all[i + 1]) - 2; i++) tab.before(all[i + 1]);   // 2px: 너비가 같은 탭도 맨 끝에 들어가게
+    for (let i = all.indexOf(tab); i > 0 && x < mid(all[i - 1]); i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
+    for (let i = all.indexOf(tab); i < all.length - 1 && x + w > mid(all[i + 1]); i++) tab.before(all[i + 1]);   // 끄는 쪽 모서리로 재어야 넓은 탭도 좁은 탭을 넘어 맨 끝까지 감
     tab.style.transform = `translateX(${x - tab.offsetLeft}px)`;
   };
   const edge = () => {                           // 탭이 많을 때 양 끝에 대면 옆으로 밀림
@@ -80,9 +80,18 @@ export function tabDrag(box, done) {
 /** 수정 창의 카테고리 목록을 채움. 카테고리로 등록하지 않은 태그가 있으면 그대로 둘 수 있게 함 */
 export function fillCats(select, tag = '') {
   const names = store.state.cats.map((c) => c.name);
-  select.innerHTML = '<option value="">없음 (색 직접 고르기)</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
+  select.innerHTML = '<option value="">없음</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
   select.value = tag;
 }
+/** 수정 창에서 색을 고르면 그 색을 쓰는 카테고리로 바꿈. 아무 카테고리도 안 쓰는 색이면 카테고리에서 뺌(등록 안 한 태그는 그대로) */
+export function catByColor(select, color) {
+  const cur = store.catOf({ tag: select.value });
+  if (cur?.color === color) return;
+  const next = store.state.cats.find((c) => c.color === color);
+  if (next || cur) select.value = next?.name ?? '';
+}
+/** 수정 창에서 고른 것으로 보일 색: 카테고리에 넣었으면 그 색 */
+export const colorBy = (select, color) => store.catOf({ tag: select.value })?.color ?? color;
 /** 입력 칸 꼬리: 새 스티커의 색과, 들어갈 카테고리의 이모티콘이나 첫 글자 */
 export function paintTail(tag) {
   const c = store.catOf({ tag }), tail = $('writerTail');
@@ -176,10 +185,9 @@ function memoEditor(change) {
   const dlg = $('memoDlg'), f = $('memoForm').elements;
   let id = null, color = '';
   const render = () => {
-    const c = store.catOf({ tag: f.tag.value });
-    $('memoColors').innerHTML = colorGrid(color);
-    $('memoColors').hidden = !!c;
-    f.text.style.setProperty('--c', hexOf(c?.color ?? color));
+    const c = colorBy(f.tag, color);
+    $('memoColors').innerHTML = colorGrid(c);
+    f.text.style.setProperty('--c', hexOf(c));
   };
   f.tag.addEventListener('change', render);
   f.text.addEventListener('beforeinput', (e) => {              // 넷째 줄은 만들지 않음
@@ -192,7 +200,7 @@ function memoEditor(change) {
   f.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('memoForm').requestSubmit(); } });
   $('memoColors').onclick = (e) => {
     const b = e.target.closest('[data-color]');
-    if (b) { color = b.dataset.color; render(); $('memoColors').querySelector(`[data-color=${color}]`).focus(); }
+    if (b) { color = b.dataset.color; catByColor(f.tag, color); render(); $('memoColors').querySelector(`[data-color=${color}]`).focus(); }
   };
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   $('memoForm').onsubmit = (e) => {
@@ -228,7 +236,7 @@ export function editor(change) {
   const dlg = $('editDlg'), f = $('editForm').elements;
   let id = null, color = '';
   let links = [];                                // 예전에 이 스티커의 단어에 따로 단 링크. 새로 달지는 않고 보고 지우기만
-  const renderColors = () => { $('editColors').innerHTML = colorGrid(color); $('editColors').hidden = !!store.catOf({ tag: f.tag.value }); };   // 카테고리에 넣으면 그 색을 씀
+  const renderColors = () => { $('editColors').innerHTML = colorGrid(colorBy(f.tag, color)); };
   f.tag.addEventListener('change', renderColors);
   const renderLinks = () => {
     $('linkList').innerHTML = links.map((l, i) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.word)}</a><span>${f.title.value.includes(l.word) ? esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) : '할 일에 없는 단어라 저장하면 지워져요'}</span><button type="button" data-unlink="${i}" aria-label="${esc(l.word)} 링크 지우기">×</button></li>`).join('');
@@ -241,7 +249,7 @@ export function editor(change) {
   };
   $('editColors').onclick = (e) => {
     const b = e.target.closest('[data-color]');
-    if (b) { color = b.dataset.color; renderColors(); $('editColors').querySelector(`[data-color=${color}]`).focus(); }
+    if (b) { color = b.dataset.color; catByColor(f.tag, color); renderColors(); $('editColors').querySelector(`[data-color=${color}]`).focus(); }
   };
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   $('editForm').onsubmit = (e) => {
