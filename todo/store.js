@@ -2,7 +2,7 @@
 // 루틴은 스티커가 아니라 틀(state.routines)이고, 붙이거나 끝낼 때마다 스티커가 하나씩 생깁니다.
 // date가 null이면 아직 안 붙인 Todo 스택(배열 순서 = 스택 순서), 있으면 그 날 row번째 줄에 붙인 스티커입니다.
 // cart면 다이어리 아래 비고 칸의 메모(날짜 없음, 배열 순서 = 적은 순서). 예전 장바구니와 같은 항목을 씁니다.
-// memo면 메모: 비고 칸에 있거나, 날짜에 붙인 포스트잇(MEMO_ROWS줄을 차지, 끝냄·시각·반복 없음)입니다.
+// memo면 메모: 비고 칸에 있거나, 날짜에 붙인 포스트잇(스티커처럼 한 줄, 끝냄·시각·반복 없음)입니다.
 import { colorId, DEFAULT_COLOR, DEFAULT_QUICK } from './colors.js';
 import { fontOf } from './fonts.js';
 import { addDays, isKey, monday, toKey, weekday } from './dates.js';
@@ -59,9 +59,6 @@ function dated(t) {
 }
 
 /** 저장·백업 파일에서 온 값은 믿지 않고 아는 항목만 골라 씀 */
-/** 메모는 길게 쓸 수 있고 3줄만 보임. 포스트잇이 차지하는 줄도 3줄 */
-export const MEMO_ROWS = 3;
-export const tall = (t) => (t.memo ? MEMO_ROWS : 1);
 const lines = (s) => s.replace(/\r\n?/g, '\n').split('\n').map((x) => x.trimEnd()).join('\n').trim();
 export const LONG = 20000;                       // 메모 길이. 저장소를 다 채우지 않을 만큼만 막음
 /** 할 일의 메모까지 합쳐 비고·포스트잇 메모 하나로 */
@@ -148,13 +145,10 @@ export function sanitize(data) {
 
 const half = (date) => weekday(date) % 6 === 0;                // 토·일은 칸이 짧아 오전·오후를 나누지 않음
 const whenOf = (t) => (t.doneAt ? minOf(t.doneAt) : t.time);
-/** 스티커나 포스트잇이 차지하는 줄들 */
-const rowsOf = (t) => Array.from({ length: tall(t) }, (_, i) => t.row + i);
-const covered = (list) => new Set(list.flatMap(rowsOf));
 function freeRow(tasks, task) {
-  const used = covered(tasks.filter((t) => t !== task && t.date === task.date && t.row != null));
+  const used = new Set(tasks.filter((t) => t !== task && t.date === task.date && t.row != null).map((t) => t.row));
   let r = !half(task.date) && (whenOf(task) ?? 0) >= 780 ? PM_ROW : 0;
-  while (rowsOf({ ...task, row: r }).some((x) => used.has(x))) r++;
+  while (used.has(r)) r++;
   return r;
 }
 /** 줄이 없거나 겹친 스티커에 빈 줄을 정해 줌 */
@@ -162,8 +156,8 @@ function settle(tasks) {
   const used = new Set();
   for (const t of tasks) {
     if (!t.date || t.row == null) continue;
-    const keys = rowsOf(t).map((r) => `${t.date}/${r}`);
-    if (keys.some((k) => used.has(k))) t.row = null; else keys.forEach((k) => used.add(k));
+    const k = `${t.date}/${t.row}`;
+    if (used.has(k)) t.row = null; else used.add(k);
   }
   tasks.filter((t) => t.date && t.row == null).sort((a, b) => (whenOf(a) ?? 0) - (whenOf(b) ?? 0)).forEach((t) => { t.row = freeRow(tasks, t); });
 }
@@ -258,14 +252,12 @@ export function stick(task, date, row = null) {
   if (row == null) task.row = freeRow(state.tasks, task); else place(allDay(date), task, row);
 }
 function place(list, task, row) {
-  const rest = list.filter((t) => t !== task && t.row != null).sort((a, b) => a.row - b.row);
-  task.row = rest.find((t) => t.row < row && t.row + tall(t) > row)?.row ?? row;   // 포스트잇 중간에 놓으면 그 포스트잇 자리에
-  let end = task.row + tall(task);
-  for (const t of rest) {
-    if (t.row < task.row) continue;
-    if (t.row >= end) break;                                   // 빈 줄을 만나면 그 아래는 그대로
-    t.row = end;
-    end += tall(t);
+  let push = list.find((t) => t !== task && t.row === row);
+  task.row = row;
+  while (push) {
+    const r = push.row + 1, next = list.find((t) => t !== task && t !== push && t.row === r);
+    push.row = r;
+    push = next;
   }
 }
 export function add(fields, row = null) {
@@ -308,7 +300,7 @@ export function revive(kind, id) {
   else if (!item.date) toStack(item, 0);
   else {
     state.tasks.push(item);
-    if (item.row == null || rowsOf(item).some((r) => covered(allDay(item.date).filter((t) => t !== item)).has(r))) item.row = freeRow(state.tasks, item);
+    if (item.row == null || allDay(item.date).some((t) => t !== item && t.row === item.row)) item.row = freeRow(state.tasks, item);
   }
   return item;
 }
@@ -357,7 +349,7 @@ export const leftToday = (today) => state.routines.filter((r) => seen(r) && due(
 /** 다이어리에 미리 보일 매주·매년 루틴 [{r, row}]. 저장하지 않고 스티커가 없는 줄에 그림만 그림. 매일은 칸이 가득 차므로 뺌 */
 export function plans(date, today) {
   if (date < today) return [];
-  const used = covered(allDay(date));
+  const used = new Set(allDay(date).map((t) => t.row));
   return [...allRoutines('weekly'), ...allRoutines('yearly')].filter((r) => due(r, date) && !made(r, date)).map((r) => {
     let row = !half(date) && (r.time ?? 0) >= 780 ? PM_ROW : 0;
     while (used.has(row)) row++;
