@@ -180,12 +180,11 @@ button.chip:hover { background: #fff; }
 .cart .slots { --row: var(--memo); cursor: pointer; }
 /* 메모: 비고 칸에서는 흰 카드, 날짜에 붙이면 세 줄 높이의 포스트잇 */
 .stk.memo .txt { padding: 9px 12px 4px 10px; border-radius: var(--sr); display: flex; }
-.memo .clip { -webkit-line-clamp: 4; }
+.memo .clip { -webkit-line-clamp: 3; flex: 1; min-width: 0; align-self: flex-start; }   /* 긴 메모는 3줄만 보이고 … */
 .book .memo .ttl, .ghost-stk .memo .ttl, .memo .ttl { white-space: pre-line; overflow-wrap: anywhere; font-size: calc(18px * var(--ts)); line-height: 1.12; }
 .memo::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 7px; border-radius: 0 var(--sr) var(--sr) 0; background: var(--c); pointer-events: none; }
 .memo.post { height: calc(var(--row) * 3 - 5px); background: linear-gradient(#0000000d, transparent 14px), var(--c); border-radius: 1px 1px 12px 1px; box-shadow: 0 1px 2px #0000002e, 0 5px 9px -3px #00000040; }
 .stk.memo.post .txt { background: none; color: #1b1a17; padding: 10px 8px 6px 10px; }
-.memo.post .clip { -webkit-line-clamp: 5; }
 .memo.post .lnk { color: inherit; } .memo.post .lnk:hover { background: #ffffff80; }
 .memo.post::after { top: auto; width: 13px; height: 13px; border-radius: 3px 0 12px 0; background: linear-gradient(135deg, #ffffffb3 45%, #0000001f); }   /* 접힌 귀퉁이 */
 .page footer { height: 46px; display: flex; align-items: center; justify-content: space-between; font: 400 13px/1 var(--sans); letter-spacing: .04em; color: var(--print); padding: 0 48px; }
@@ -304,7 +303,7 @@ dialog label:not(.ghost) { display: flex; flex-direction: column; gap: 5px; font
 dialog input:not([type=checkbox], [type=file]), dialog select, dialog textarea { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; color: var(--ink); background: #fff; border: 0; border-radius: 12px; padding: 9px 13px; }
 dialog select { appearance: none; -webkit-appearance: none; padding-right: 34px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.500 6.500 3.500-3.500 3.500 3.500M2.500 11.500 6 15l3.500-3.500'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 18px; }
 dialog textarea { resize: vertical; }
-#memoForm textarea { height: 112px; resize: none; padding: 12px 22px 8px 14px; border-radius: var(--sr); font: 700 calc(20px * var(--fk)) / 1.35 var(--hand); background: linear-gradient(270deg, var(--c) 10px, #fff 10px); box-shadow: 0 0 0 .5px #0000001a, 0 1px 3px #0000001f; }   /* 비고 칸의 메모 카드와 같은 모양 */
+#memoForm textarea { field-sizing: content; min-height: 112px; max-height: 42vh; max-height: 42dvh; resize: none; padding: 12px 22px 8px 14px; border-radius: var(--sr); font: 700 calc(20px * var(--fk)) / 1.35 var(--hand); background: linear-gradient(270deg, var(--c) 10px, #fff 10px); box-shadow: 0 0 0 .5px #0000001a, 0 1px 3px #0000001f; }   /* 비고 칸의 메모 카드와 같은 모양 */
 #memoForm textarea:focus { outline: 0; box-shadow: 0 0 0 .5px #0000002e, 0 4px 14px #00000033; }
 dialog label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); }
 .check input { appearance: none; -webkit-appearance: none; position: relative; width: 51px; height: 31px; margin: 0; flex: none; border-radius: 16px; background: #78788052; transition: background .2s; cursor: pointer; }   /* 스위치 */
