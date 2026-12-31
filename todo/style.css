@@ -101,6 +101,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .swatches button > *, .swatches button::before { grid-area: 1 / 1; }
 .swatches span { z-index: 1; color: #1f1e1b; font-size: 12.5px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none; }
 .swatches.grid span { white-space: normal; max-width: 100%; max-height: 2.3em; overflow: hidden; padding: 0 1px; color: #1f1e1b; font-size: 11px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; text-align: center; word-break: break-all; }   /* 이 색을 쓰는 카테고리 */
+.swatches.grid span.icon { font-size: 20px; line-height: 1.1; white-space: nowrap; }
+.swatches.grid small { font-size: inherit; } .swatches.grid button { position: relative; } .swatches.grid .icon small { position: absolute; right: 5px; bottom: 4px; font-size: 9.5px; line-height: 1; }
 .swatches .more { font-size: 19px; line-height: 1; color: var(--acc); background: var(--glass); }
 .swatches .more::before { content: none; }
 .swatches .more:hover { background: #fff; }
@@ -413,7 +415,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .weeknav #goToday { flex: 1; }
   .under { gap: 6px 10px; }
   .swatches { gap: 0; } .swatches button { width: 30px; }
-  .swatches.grid { gap: 0; margin: 0 -8px; } .swatches.grid button { padding: 2px; } .swatches.grid span { font-size: 10px; }
+  .swatches.grid { gap: 0; margin: 0 -8px; } .swatches.grid button { padding: 2px; } .swatches.grid span:not(.icon) { font-size: 10px; }
   .cats { padding: 0 12px; margin-top: -4px; }
   button.cat { flex: none; max-width: 140px; }
   button.cat.more { right: -12px; }
@@ -446,7 +448,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .weeknav { gap: 3px; }
   .weeknav .deskbtn:not(.icon), .weeknav .deskbtn.icon { padding: 0 3px; font-size: 13.5px; }
 }
-@media (max-width: 360px) { .swatches.grid span { font-size: 9px; } }
+@media (max-width: 360px) { .swatches.grid span:not(.icon) { font-size: 9px; } .swatches.grid span.icon { font-size: 17px; } }
 /* 휴대폰: 창은 아래에서 올라옴 */
 @media (max-width: 760px) {
   dialog, dialog.wide { --rise: 100%; --from: 1; --seen: 1; width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 26px 26px 0 0; padding: 26px 18px calc(env(safe-area-inset-bottom) + 18px); max-height: calc(100dvh - env(safe-area-inset-top) - 20px); }
