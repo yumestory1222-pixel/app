@@ -91,9 +91,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .deskbtn.small { min-height: 32px; font-size: 13px; padding: 0 13px; box-shadow: var(--float); }
 @media (max-width: 1040px) { header .under .chips { flex: 1 1 0; min-width: 0; line-height: 1.35; } }   /* 안내문과 쌓기 버튼을 한 줄에 */
 .under { grid-column: 1 / -1; width: 0; min-width: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 32px; }
-.swatches { display: flex; gap: 4px; }
-.swatches button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 22px; }
-.swatches button::before { content: ''; width: 33px; height: 33px; border-radius: 17px; background: var(--c); box-shadow: inset 0 0 0 1px #0000000d; }
+.swatches { display: flex; gap: 3px; }
+.swatches button { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 22px; }
+.swatches button::before { content: ''; width: 26px; height: 26px; border-radius: 17px; background: var(--c); box-shadow: inset 0 0 0 1px #0000000d; }
 .swatches.grid button[aria-pressed=true] { box-shadow: inset 0 0 0 2.5px var(--acc); }
 /* 전체 팔레트: 세로 한 줄이 한 계열 */
 .swatches.grid { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0 -4px; }
@@ -103,13 +103,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* 입력 칸 아래의 색: 마우스를 올리면 1.5배, 고르면 원래 크기로 (고른 색은 입력 칸 꼬리에 보임) */
 .swatches:not(.grid) [data-color] > span, .swatches:not(.grid) [data-color]::before { transition: transform .18s cubic-bezier(.3, 1.4, .6, 1); }
 @media (hover: hover) { .swatches:not(.grid, .picked) [data-color]:hover { position: relative; z-index: 5; } .swatches:not(.grid, .picked) [data-color]:hover > span, .swatches:not(.grid, .picked) [data-color]:hover::before { transform: scale(1.5); } }
-.swatches span { z-index: 1; color: #1f1e1b; font-size: 12.5px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none; }
+.swatches span { z-index: 1; color: #1f1e1b; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none; }
 .swatches.grid span { white-space: normal; max-width: 100%; max-height: 2.3em; overflow: hidden; padding: 0 1px; color: #1f1e1b; font-size: 11px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; text-align: center; word-break: break-all; }   /* 이 색을 쓰는 카테고리 */
 .swatches.grid span.icon { font-size: 20px; line-height: 1.1; white-space: nowrap; }
 .swatches.grid small { font-size: inherit; } .swatches.grid button { position: relative; } .swatches.grid .icon small { position: absolute; right: 5px; bottom: 4px; font-size: 9.5px; line-height: 1; }
-.swatches .more { font-size: 24px; line-height: 1; color: var(--acc); background: var(--glass); }
+.swatches .more { font-size: 19px; line-height: 1; color: var(--acc); background: radial-gradient(circle at center, var(--glass) 17px, transparent 17.6px); }   /* 누르는 자리가 넓어도 원은 그대로 */
 .swatches .more::before { content: none; }
-.swatches .more:hover { background: #fff; }
+.swatches .more:hover { --glass: #fff; }
 .swatches[hidden] { display: none; }
 /* 카테고리: 종이 위쪽 끝에 붙인 색 탭. 가죽 테두리를 덮음. 많으면 좁아지다가 옆으로 밀어서 봄 */
 .stage { isolation: isolate; }
@@ -427,7 +427,7 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; }
   .weeknav .deskbtn:not(.icon) { padding: 0 10px; }
   .weeknav #goToday { flex: 1; }
   .under { gap: 6px 10px; }
-  .swatches { gap: 0; } .swatches:not(.grid) { flex: 0 0 100%; min-width: 0; } .swatches:not(.grid) button { flex: 0 1 42px; min-width: 0; height: 42px; }
+  .swatches { gap: 0; } .swatches:not(.grid) { flex: 0 0 100%; min-width: 0; } .swatches:not(.grid) button { flex: 0 1 38px; min-width: 0; height: 42px; }
   .swatches.grid { gap: 0; margin: 0 -8px; } .swatches.grid button { padding: 2px; } .swatches.grid span:not(.icon) { font-size: 10px; }
   .cats { padding: 0 12px; margin-top: -4px; }
   button.cat { flex: none; max-width: 140px; }

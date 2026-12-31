@@ -3,9 +3,9 @@
 body { min-height: 100vh; display: flex; flex-direction: column; gap: 9px; padding: 12px; color: var(--acc); }
 .writer input { font-size: calc(19px * var(--fk)); }
 .under { justify-content: space-between; gap: 6px 4px; }
-.under .swatches { flex: 1 1 286px; max-width: 336px; }
-.under .swatches button { height: 36px; } .under .swatches button::before { width: 30px; height: 30px; }   /* 한 줄에 다 들어가게 */
-#star { padding: 0 7px; color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+.under .swatches { flex: 1 1 230px; max-width: 270px; gap: 0; }
+.under .swatches button { flex: 0 1 34px; min-width: 0; height: 30px; } .under .swatches button::before { width: 24px; height: 24px; } .under .swatches .more { background: radial-gradient(circle at center, var(--glass) 14px, transparent 14.6px); }   /* 한 줄에 다 들어가게 */
+#star { min-height: 27px; padding: 0 7px; font-size: 11px; color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
 #star[aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; }
 .chips { order: 0; flex: none; min-height: 0; }
 .chips:empty { display: none; }
