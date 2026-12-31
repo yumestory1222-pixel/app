@@ -83,18 +83,16 @@ export function fillCats(select, tag = '') {
   select.innerHTML = '<option value="">없음 (색 직접 고르기)</option>' + names.map((n) => `<option>${esc(n)}</option>`).join('') + (tag && !names.includes(tag) ? `<option value="${esc(tag)}">#${esc(tag)} (등록 안 한 태그)</option>` : '');
   select.value = tag;
 }
-/** 색 버튼들. namesOf(색)이 이름들을 주면 그 색 위에 적음. 여럿이면 첫 이름과 나머지 수 */
-export const swatches = (list, cur, namesOf = () => []) => list.map((c) => {
-  const names = namesOf(c), by = esc(names.join(', '));
-  return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span>${esc(names[0])}${names[1] ? `+${names.length - 1}` : ''}</span>`}</button>`;
+/** 모든 색. 카테고리가 쓰는 색에는 그 이모티콘을, 없으면 이름을 보임. 여럿이면 첫 카테고리와 나머지 수 */
+export const colorGrid = (cur) => ALL.map((c) => {
+  const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));
+  return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span${cats[0].icon ? ' class="icon"' : ''}>${esc(cats[0].icon || cats[0].name)}${cats[1] ? `<small>+${cats.length - 1}</small>` : ''}</span>`}</button>`;
 }).join('');
 /** 입력 칸 아래의 자주 쓰는 색. 카테고리가 쓰는 색에는 그 이모티콘이나 이름 첫 글자를 보임 */
 export const quickColors = (list, cur) => list.map((c) => {
   const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));
   return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span aria-hidden="true">${esc(store.markOf(cats[0]))}</span>`}</button>`;
 }).join('');
-/** 모든 색. 카테고리가 쓰는 색에는 그 이름을 적음 */
-export const colorGrid = (cur) => swatches(ALL, cur, (c) => store.state.cats.filter((x) => x.color === c).map((x) => x.name));
 
 const HTML = `
   <dialog id="editDlg" aria-labelledby="editTitle">
