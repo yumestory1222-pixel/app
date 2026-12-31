@@ -101,7 +101,7 @@ const monthOf = (week, from, to) => [...new Set([from, to].map((i) => `${fromKey
 const MEMO_COLS = 3, MEMO_COLS_PHONE = 2;
 function memoBox(from, wide, cols) {
   const list = store.cart(), n = Math.floor(list.length / wide) + 1;
-  return `<section class="cart" aria-label="비고${from ? ' 오른쪽' : `, 메모 ${list.length}개`}"><header>${from ? '' : `<h3>비고${list.length ? ` <span>${list.length}</span>` : ''}</h3>`}
+  return `<section class="cart" aria-label="비고${from ? ' 오른쪽' : `, 메모 ${list.length}개`}"><header>${from ? '' : `<h3>비고</h3>`}
     ${from + cols === wide ? '<button data-act="memo">+ 메모</button>' : ''}</header>
     <div class="slots" data-cart="${from}" data-wide="${wide}" data-cols="${cols}" style="--n:${n}; --cols:${cols}">
     ${list.map((t, i) => (i % wide >= from && i % wide < from + cols ? memo(t, Math.floor(i / wide), i % wide - from) : '')).join('')}${list.length || from ? '' : '<p class="hint">메모를 적어 두고 날짜로 끌면 포스트잇이 돼요</p>'}</div></section>`;
