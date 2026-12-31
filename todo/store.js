@@ -173,7 +173,7 @@ export function pickColor(c) {
 }
 /** 단어 링크(state.links): 모든 스티커와 루틴에서 그 단어에 달림. 스티커에 따로 단 링크가 먼저 */
 export const linksOf = (t) => new Map([...state.links, ...(t.links || [])].filter((l) => t.title.includes(l.word)).map((l) => [l.word, l.url]));
-/** 단어 링크를 넣거나 고침. was는 고치기 전 단어 */
+/** 단어 링크를 넣거나 고침. was는 수정 전 단어 */
 export function saveLink(word, url, was = word) {
   const i = state.links.findIndex((l) => l.word === was), rest = state.links.filter((l) => l.word !== was && l.word !== word);
   if (i < 0) rest.push({ word, url }); else rest.splice(i, 0, { word, url });
@@ -183,7 +183,7 @@ export function removeLink(word) { state.links = state.links.filter((l) => l.wor
 /** 스티커·루틴이 속한 카테고리와 보일 색 */
 export const catOf = (it) => (it.tag ? state.cats.find((c) => c.name === it.tag) : undefined);
 export const colorOf = (it) => catOf(it)?.color ?? it.color;
-/** 카테고리를 넣거나 고침. was는 고치기 전 이름. 이름을 바꾸면 거기 속한 것도 따라감. icon을 안 주면 있던 이모티콘 그대로 */
+/** 카테고리를 넣거나 고침. was는 수정 전 이름. 이름을 바꾸면 거기 속한 것도 따라감. icon을 안 주면 있던 이모티콘 그대로 */
 export function saveCat(name, color, was = '', icon = state.cats.find((c) => c.name === (was || name))?.icon) {
   name = tagOf(name);
   if (!name) return '';
@@ -359,7 +359,7 @@ export const stamp = (date, min) => { const [y, m, d] = date.split('-').map(Numb
 
 /** date의 min분에 끝냄. 다른 곳에 있던 스티커면 그 날로 옮겨 붙임. 반복이면 다음 스티커를 만들어 둠 */
 export function complete(task, date, min, today) {
-  const again = !!task.doneAt;                                 // 이미 끝낸 일의 시간만 고치는 경우
+  const again = !!task.doneAt;                                 // 이미 끝낸 일의 시간만 수정하는 경우
   const next = !again && task.repeat ? clean({ ...task, id: newId(), date: nextDate(task, today), row: null, nextId: null }) : null;
   task.doneAt = stamp(date, min);
   if (task.date !== date) stick(task, date);
