@@ -40,6 +40,8 @@ sw.js                 오프라인 캐시
 manifest.webmanifest  홈 화면 설치 정보
 ```
 
+`manifest.webmanifest`의 `scope`는 `index.html`로 좁혀 둡니다. `./`로 두면 안드로이드에서 `todo/` 같은 아래 폴더의 링크까지 설치한 구도 카메라 앱으로 열립니다. `id`는 이미 설치한 앱과 같은 앱으로 알아보게 하는 값이라 바꾸지 않습니다.
+
 ### 필터 만들기
 `js/filters.js`의 `FILTERS`에 한 줄을 추가하면 됩니다.
 
