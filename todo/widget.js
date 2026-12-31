@@ -89,7 +89,15 @@ $('chips').onclick = (e) => {
   const b = e.target.closest('[data-skip]');
   if (b) { skip.add(b.dataset.skip); renderChips(); $('q').focus(); }
 };
-$('star').onclick = () => { $('star').setAttribute('aria-pressed', !starOn()); renderChips(); $('q').focus(); };
+// 다시 누를 때까지 켜 둠. 위젯은 다른 곳을 누르면 닫히므로 이 기기에 적어 둠
+const STAR_KEY = 'todo-stack-widget-star';
+$('star').onclick = () => {
+  $('star').setAttribute('aria-pressed', !starOn());
+  try { if (starOn()) localStorage.setItem(STAR_KEY, '1'); else localStorage.removeItem(STAR_KEY); } catch { /* 닫으면 꺼짐 */ }
+  renderChips();
+  $('q').focus();
+};
+try { $('star').setAttribute('aria-pressed', localStorage.getItem(STAR_KEY) === '1'); } catch { /* 꺼진 채로 */ }
 $('swatches').onclick = (e) => {
   const b = e.target.closest('[data-color]');
   if (b) useColor(b.dataset.color);
@@ -113,7 +121,6 @@ $('addForm').onsubmit = (e) => {
   });
   $('q').value = '';
   skip = new Set();
-  $('star').setAttribute('aria-pressed', false);
   renderChips();
   $('q').focus();
 };
