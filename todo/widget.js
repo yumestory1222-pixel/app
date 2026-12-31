@@ -2,7 +2,7 @@
 import { dayText, durText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
 import { hexOf } from './colors.js';
-import { catPills, editor, quickColors, tabDrag } from './edit.js';
+import { catPills, editor, paintTail, quickColors, tabDrag } from './edit.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -33,7 +33,7 @@ function render() {
   if (cat && !store.catOf({ tag: cat })) cat = '';
   store.show(cat);
   $('cats').innerHTML = store.state.cats.length ? catPills(cat) : '';   // 위젯에서는 카테고리를 만들 수 없어 없으면 탭도 숨김
-  paintTail();
+  showTail();
   $('swatches').innerHTML = quickColors(quick, cat ? '' : color);
   const pri = store.stack(true), list = store.stack(false);
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
@@ -72,9 +72,9 @@ function readInput() {
   return { ...p, star: !!p.star || starOn() };
 }
 const nameOf = (date) => { const d = dayText(date, today); return d.near ? `${d.near} (${WEEK[weekday(date)]})` : d.full; };
-const paintTail = () => $('writerTail').style.setProperty('--c', hexOf(store.colorOf({ tag: readInput().tag || cat, color: store.state.settings.color })));
+const showTail = () => paintTail(store.tagFor(readInput().tag, cat));
 function renderChips() {
-  paintTail();
+  showTail();
   const p = readInput();
   document.querySelector('.writer').classList.toggle('pri-on', p.star);
   const chip = (kind, text) => (p.found.includes(kind) ? `<button type="button" class="chip" data-skip="${kind}" aria-label="${esc(text)}, 해석하지 않고 글자로 두기">${esc(text)}</button>` : `<span class="chip">${esc(text)}</span>`);
@@ -105,7 +105,7 @@ $('addForm').onsubmit = (e) => {
   if (!raw) return $('q').focus();
   const p = readInput();
   change(() => {
-    const t = store.add({ ...p, title: p.title || raw, tag: p.tag || cat, color: store.state.settings.color });
+    const t = store.add({ ...p, title: p.title || raw, tag: store.tagFor(p.tag, cat), color: store.state.settings.color });
     fresh = t.id;
     if (!store.seen(t)) cat = store.catOf(t)?.name ?? '';      // 다른 카테고리로 적었으면 그 탭으로
   });
