@@ -1,7 +1,7 @@
 import { addDays, dayText, durText, fromHM, fromKey, monday, toHM, toKey, weekday, hourText, WEEK } from './dates.js';
 import { dayPage, esc, page, REPEAT, rowsFor, todoTop } from './book.js';
 import { hexOf } from './colors.js';
-import { ALL, catPills, colorGrid, editor, fillCats, paintTail, palette, quickColors, tabDrag } from './edit.js';
+import { ALL, catByColor, catPills, colorBy, colorGrid, editor, fillCats, paintTail, palette, quickColors, tabDrag } from './edit.js';
 import { applyFont, FONTS, fontOf } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -650,7 +650,7 @@ $('catForm').onclick = (e) => {
 /* ---------- 루틴 수정 창 ---------- */
 let editWhen = null;
 const renderWhen = () => { $('routineWhen').innerHTML = whenPicker(editWhen); };
-const renderRoutineColors = () => { $('routineColors').innerHTML = colorGrid(editColor); $('routineColors').hidden = !!store.catOf({ tag: $('routineForm').elements.tag.value }); };
+const renderRoutineColors = () => { $('routineColors').innerHTML = colorGrid(colorBy($('routineForm').elements.tag, editColor)); };
 $('routineForm').elements.tag.onchange = renderRoutineColors;
 function openRoutine(r) {
   editing = r.id;
@@ -666,7 +666,7 @@ function openRoutine(r) {
 }
 $('routineColors').onclick = (e) => {
   const b = e.target.closest('[data-color]');
-  if (b) { editColor = b.dataset.color; renderRoutineColors(); $('routineColors').querySelector(`[data-color=${editColor}]`).focus(); }
+  if (b) { editColor = b.dataset.color; catByColor($('routineForm').elements.tag, editColor); renderRoutineColors(); $('routineColors').querySelector(`[data-color=${editColor}]`).focus(); }
 };
 $('routineWhen').onclick = (e) => {
   const b = e.target.closest('[data-freq], [data-dow]');
