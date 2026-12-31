@@ -457,9 +457,9 @@ function dragMove() {
   const near = flipping || drag.trash ? null : nearest(drag.x - drag.dx + drag.w / 2, drag.y - drag.dy + drag.h / 2);
   if (near && !('routines' in near.slots.dataset) && !(drag.id.startsWith('r:') && !near.slots.dataset.date)) {
     let { slots, row, cols } = near;
-    const tall = drag.memo && slots.dataset.date ? store.MEMO_ROWS : 1;   // 포스트잇은 윗변이 닿은 줄부터
-    if (tall > 1) row = Math.max(0, Math.min(rowAt(slots, drag.y - drag.dy + 22), +slots.style.getPropertyValue('--n') - tall));
-    drag.ghost.firstChild.classList.toggle('post', tall > 1);
+    const post = drag.memo && !!slots.dataset.date;   // 비고 카드는 날짜 위에서 한 줄짜리 포스트잇으로 줄어듦
+    if (post) row = rowAt(slots, drag.y - drag.dy + 22);
+    drag.ghost.firstChild.classList.toggle('post', post);
     const { date, stack } = slots.dataset, star = stack === 'pri', cart = !date && stack == null;
     if (cart) {                                  // 두 면에 이어진 칸에서 몇 번째인지. 끝보다 뒤에 놓으면 맨 끝으로
       const wide = +slots.dataset.wide, i = Math.min(Math.floor(row / cols) * wide + +slots.dataset.cart + row % cols, store.cart().filter((t) => t.id !== drag.id).length);
@@ -469,7 +469,7 @@ function dragMove() {
       row = Math.floor(i / wide) * cols + i % wide - from;
     } else if (!date) row = Math.min(row, store.stack(star).filter((t) => t.id !== drag.id).length);
     drag.drop ??= { date: date || null, row, star };
-    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}; --h:${tall}"></div>`);
+    slots.insertAdjacentHTML('beforeend', `<div class="dropmark" style="--r:${Math.floor(row / cols)}; --k:${row % cols}"></div>`);
   }
   // 책 가장자리에 잠시 대고 있으면 넘어감
   const b = $('book').getBoundingClientRect(), m = single.matches ? 22 : 12;

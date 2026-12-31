@@ -7,7 +7,7 @@ export const REPEAT = { daily: '매일', weekdays: '평일마다', weekly: '매�
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MIN_ROWS = 13, FIRST_HOUR = 8, LAST_HOUR = 20;
 
-const span = (date) => Math.max(0, ...store.day(date).map((t) => t.row + store.tall(t)));
+const span = (date) => Math.max(0, ...store.day(date).map((t) => t.row + 1));
 /** 그 날의 스티커와 루틴 미리보기가 차지하는 줄 */
 const spanAll = (date, today) => Math.max(span(date), ...store.plans(date, today).map((p) => p.row + 1));
 /** 이 주를 다 그리는 데 필요한 줄 수. 토·일이 똑같이 나뉘도록(가운데 한 줄은 일요일 제목) 늘 홀수 */

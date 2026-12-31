@@ -175,20 +175,24 @@ const HTML = `
       <div class="swatches grid" id="memoColors" role="group" aria-label="메모 색"></div>
       <div class="dlgbtns">
         <button type="button" id="delMemo" class="danger">삭제</button>
-        <button type="button" class="ghost" data-close>취소</button>
+        <button type="button" class="ghost" id="tuneMemo" aria-expanded="false">색</button>
+        <button type="button" class="ghost" data-close></button>
         <button type="submit" class="primary">저장</button>
       </div>
     </form>
   </dialog>`;
-/** 메모 창. id가 없는 것을 주면 비고 칸에 새로 적음 */
+/** 메모 창. id가 없는 것을 주면 비고 칸에 새로 적음. 날짜에 붙인 포스트잇은 화면 가득 펼침 */
 function memoEditor(change) {
   const dlg = $('memoDlg'), f = $('memoForm').elements;
   let id = null, color = '';
   const render = () => {
     const c = colorBy(f.tag, color);
     $('memoColors').innerHTML = colorGrid(c);
-    f.text.style.setProperty('--c', hexOf(c));
+    dlg.style.setProperty('--c', hexOf(c));
   };
+  const tune = (on) => { dlg.classList.toggle('tune', on); $('tuneMemo').setAttribute('aria-expanded', on); };
+  $('tuneMemo').onclick = () => tune(!dlg.classList.contains('tune'));
+  window.visualViewport?.addEventListener('resize', () => dlg.style.setProperty('--vh', `${visualViewport.height * visualViewport.scale}px`));   // 자판이 올라와도 저장 단추가 보이게
   f.tag.addEventListener('change', render);
   f.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('memoForm').requestSubmit(); } });
   $('memoColors').onclick = (e) => {
@@ -211,14 +215,19 @@ function memoEditor(change) {
   return (t) => {
     id = t.id ?? null;
     color = t.color;
-    $('memoTitle').textContent = id ? '메모 수정' : '메모 적기';
+    const big = !!t.date, from = big && [...document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)].map((n) => n.getBoundingClientRect()).find((r) => r.width);
+    dlg.classList.toggle('big', big);
+    tune(false);
+    dlg.style.transformOrigin = from ? `${from.left + from.width / 2 - 10}px ${from.top + from.height / 2 - 10}px` : '';   // 붙어 있던 자리에서 커짐
+    dlg.querySelector('[data-close]').textContent = big ? '닫기' : '취소';
+    $('memoTitle').textContent = big ? '포스트잇' : id ? '메모 수정' : '메모 적기';
     $('delMemo').hidden = !id;
     f.text.value = t.title;
     fillCats(f.tag, t.tag);
     render();
     dlg.showModal();
     dlg.scrollTop = f.text.scrollTop = 0;
-    f.text.focus();
+    if (big) dlg.querySelector('[data-close]').focus(); else f.text.focus();   // 읽으려고 펼친 것이면 자판이 뜨지 않게
   };
 }
 
