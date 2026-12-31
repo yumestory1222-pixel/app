@@ -1,8 +1,8 @@
 // 크롬 위젯: 할 일을 바로 적고 끝내는 작은 창. 다이어리와 같은 저장소(localStorage)를 써서 서로 바로 반영됨
 import { dayText, durText, toHM, toKey, WEEK, weekday } from './dates.js';
 import { esc, REPEAT, titleHtml } from './book.js';
-import { hexOf, PALETTE } from './colors.js';
-import { catPills, editor, tabDrag } from './edit.js';
+import { hexOf } from './colors.js';
+import { catPills, editor, quickColors, tabDrag } from './edit.js';
 import { applyFont } from './fonts.js';
 import { parse } from './parse.js';
 import * as store from './store.js';
@@ -34,7 +34,7 @@ function render() {
   store.show(cat);
   $('cats').innerHTML = store.state.cats.length ? catPills(cat) : '';   // 위젯에서는 카테고리를 만들 수 없어 없으면 탭도 숨김
   paintTail();
-  $('swatches').innerHTML = quick.map((c) => `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${!cat && c === color}" aria-label="${PALETTE.get(c).name}"></button>`).join('');
+  $('swatches').innerHTML = quickColors(quick, cat ? '' : color);
   const pri = store.stack(true), list = store.stack(false);
   const now = store.day(today).filter((t) => !t.doneAt).sort((a, b) => (a.time ?? 1440) - (b.time ?? 1440) || a.row - b.row);
   const part = (id, name, l) => (l.length ? `<section data-zone="${id}" aria-label="${name}"><h2>${name}</h2>${l.map(sticker).join('')}</section>` : '');

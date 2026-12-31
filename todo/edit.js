@@ -27,8 +27,8 @@ export function tabDrag(box, done) {
     if (!p.tab.isConnected) { p = null; return; }              // 끄는 사이 다른 기기의 내용으로 다시 그려짐
     const { tab } = p, w = tab.offsetWidth, all = tabs(), last = all.at(-1);
     const x = Math.max(all[0].offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, p.x - p.dx - box.getBoundingClientRect().left + box.scrollLeft));
-    for (let i = all.indexOf(tab); i > 0 && x + w / 2 < mid(all[i - 1]); i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
-    for (let i = all.indexOf(tab); i < all.length - 1 && x + w / 2 > mid(all[i + 1]); i++) tab.before(all[i + 1]);
+    for (let i = all.indexOf(tab); i > 0 && x + w / 2 < mid(all[i - 1]) + 2; i--) tab.after(all[i - 1]);   // 잡은 탭 대신 옆 탭을 옮겨 손가락을 놓치지 않게
+    for (let i = all.indexOf(tab); i < all.length - 1 && x + w / 2 > mid(all[i + 1]) - 2; i++) tab.before(all[i + 1]);   // 2px: 너비가 같은 탭도 맨 끝에 들어가게
     tab.style.transform = `translateX(${x - tab.offsetLeft}px)`;
   };
   const edge = () => {                           // 탭이 많을 때 양 끝에 대면 옆으로 밀림
@@ -87,6 +87,11 @@ export function fillCats(select, tag = '') {
 export const swatches = (list, cur, namesOf = () => []) => list.map((c) => {
   const names = namesOf(c), by = esc(names.join(', '));
   return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span>${esc(names[0])}${names[1] ? `+${names.length - 1}` : ''}</span>`}</button>`;
+}).join('');
+/** 입력 칸 아래의 자주 쓰는 색. 카테고리가 쓰는 색에는 그 이모티콘이나 이름 첫 글자를 보임 */
+export const quickColors = (list, cur) => list.map((c) => {
+  const cats = store.state.cats.filter((x) => x.color === c), by = esc(cats.map((x) => x.name).join(', '));
+  return `<button type="button" style="--c:${hexOf(c)}" data-color="${c}" aria-pressed="${c === cur}" aria-label="${PALETTE.get(c).name}${by && `, ${by}에서 쓰는 색`}"${by && ` title="${by}"`}>${by && `<span aria-hidden="true">${esc(store.markOf(cats[0]))}</span>`}</button>`;
 }).join('');
 /** 모든 색. 카테고리가 쓰는 색에는 그 이름을 적음 */
 export const colorGrid = (cur) => swatches(ALL, cur, (c) => store.state.cats.filter((x) => x.color === c).map((x) => x.name));

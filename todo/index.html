@@ -90,10 +90,15 @@
   <dialog id="catDlg" aria-labelledby="catTitle">
     <form id="catForm" autocomplete="off" class="links bare">
       <h2 id="catTitle">카테고리</h2>
-      <p class="muted">카테고리마다 색을 정해 두세요. 색을 바꾸면 그 카테고리의 스티커가 모두 바뀌어요. 위쪽 탭을 끌면 순서가 바뀌어요.</p>
+      <p class="muted">카테고리마다 색과 이모티콘을 정해 두세요. 이모티콘이 없으면 색 버튼에 이름 첫 글자가 보여요. 색을 바꾸면 그 카테고리의 스티커가 모두 바뀌어요. 위쪽 탭을 끌면 순서가 바뀌어요.</p>
       <div class="linkrow cat">
+        <button type="button" id="catIcon" aria-label="이모티콘 고르기" aria-expanded="false" aria-controls="iconBox"></button>
         <input name="name" maxlength="20" placeholder="이름 (예: 업무)" aria-label="카테고리 이름">
         <button type="submit" class="primary" id="saveCat">추가</button>
+      </div>
+      <div id="iconBox" hidden>
+        <div id="iconList" role="group" aria-label="이모티콘"></div>
+        <input name="icon" maxlength="40" placeholder="다른 이모티콘 직접 넣기" aria-label="다른 이모티콘 직접 넣기">
       </div>
       <p id="catMsg" class="err" role="alert"></p>
       <div class="swatches grid" id="catColors" role="group" aria-label="카테고리 색"></div>

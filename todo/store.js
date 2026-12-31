@@ -38,11 +38,16 @@ function cleanLinks(links, title, max = 20) {
 }
 
 const tagOf = (v) => (typeof v === 'string' ? v.trim().replace(/^#/, '').slice(0, 20).trim() : '');
-/** 카테고리 [{name, color}]. 스티커의 tag가 name과 같으면 그 색으로 보임 */
+const EMOJI = /^(?:\p{RI}{2}|[\d#*]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0F\p{EMod}]*[\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{EMod}]*)*)/u;
+/** 글 맨 앞의 이모티콘 하나. 없으면 '' */
+export const iconOf = (v) => (typeof v === 'string' && v.trim().match(EMOJI)?.[0].slice(0, 40)) || '';
+/** 색 버튼에 보일 카테고리 표시: 정한 이모티콘, 없으면 이름의 첫 글자 */
+export const markOf = (c) => c.icon || iconOf(c.name) || [...c.name][0].toUpperCase();
+/** 카테고리 [{name, color, icon?: 이모티콘}]. 스티커의 tag가 name과 같으면 그 색으로 보임 */
 function cleanCats(list) {
   const map = new Map();
-  for (const c of Array.isArray(list) ? list : []) { const name = tagOf(c?.name), color = typeof c?.color === 'string' && colorId(c.color); if (name && color && !map.has(name)) map.set(name, color); }
-  return [...map].slice(0, 50).map(([name, color]) => ({ name, color }));
+  for (const c of Array.isArray(list) ? list : []) { const name = tagOf(c?.name), color = typeof c?.color === 'string' && colorId(c.color); const icon = iconOf(c?.icon); if (name && color && !map.has(name)) map.set(name, { name, color, ...(icon && { icon }) }); }
+  return [...map.values()].slice(0, 50);
 }
 
 /** 예전 일정대기 칸(wait)에 둔 스티커는 그 날 일정으로. 날짜 없이 가로 6칸이던 때 둔 것은 놓였던 자리의 요일(월~토)로 */
@@ -178,12 +183,12 @@ export function removeLink(word) { state.links = state.links.filter((l) => l.wor
 /** 스티커·루틴이 속한 카테고리와 보일 색 */
 export const catOf = (it) => (it.tag ? state.cats.find((c) => c.name === it.tag) : undefined);
 export const colorOf = (it) => catOf(it)?.color ?? it.color;
-/** 카테고리를 넣거나 고침. was는 고치기 전 이름. 이름을 바꾸면 거기 속한 것도 따라감 */
-export function saveCat(name, color, was = '') {
+/** 카테고리를 넣거나 고침. was는 고치기 전 이름. 이름을 바꾸면 거기 속한 것도 따라감. icon을 안 주면 있던 이모티콘 그대로 */
+export function saveCat(name, color, was = '', icon = state.cats.find((c) => c.name === (was || name))?.icon) {
   name = tagOf(name);
   if (!name) return '';
   const i = state.cats.findIndex((c) => c.name === (was || name)), rest = state.cats.filter((c) => c.name !== was && c.name !== name);
-  rest.splice(i < 0 ? rest.length : i, 0, { name, color });
+  rest.splice(i < 0 ? rest.length : i, 0, { name, color, icon });
   state.cats = cleanCats(rest);
   if (was && was !== name) for (const it of [...state.tasks, ...state.routines]) if (it.tag === was) it.tag = name;
   return name;
