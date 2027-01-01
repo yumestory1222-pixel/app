@@ -24,6 +24,14 @@ export const MOTIONS = [
   { id: 'pulse', name: '비트 줌' },
   { id: 'pan', name: '패닝' },
   { id: 'tiltup', name: '틸트 업' },
+  { id: 'snapzoom', name: '스냅 줌' },
+  { id: 'overhead', name: '오버헤드 다이브' },
+  { id: 'follow', name: '팔로우' },
+  { id: 'closeup', name: '클로즈업' },
+  { id: 'risingspiral', name: '상승 나선' },
+  { id: 'groundskim', name: '그라운드 스킴' },
+  { id: 'counter', name: '카운터 모션' },
+  { id: 'fpv', name: 'FPV 드론' },
 ];
 
 export const GRADES = [
@@ -162,6 +170,60 @@ function cameraAt(id, t, A, S, F, o, seconds, tv) {
       target[1] = 0.2 * A * tv * (D + F) * s;
       eye = [0, -0.2 * r * s, D - 0.25 * A * e];
       cover += 0.24 * A + lateral(0.4);
+      break;
+    }
+    case 'snapzoom': { // 잠깐 멈췄다가 순간적으로 확 당겨지고, 그 자리에서 살짝 떠 있음
+      const k = Math.min(1, Math.max(0, (t - 0.3) / 0.14));
+      const snap = 1 - Math.pow(1 - k, 4);
+      eye = [0, 0, D - 0.08 * A * t - 0.7 * A * snap];
+      fov = 1 / (1 + 0.25 * A * snap);
+      break;
+    }
+    case 'overhead': { // 위에서 내려다보다가 앞으로 내리꽂듯 다가가며 눈높이로
+      eye = [0, 1.1 * r * (1 - e), D - 0.85 * A * e];
+      target[1] = -0.15 * r * (1 - e);
+      cover += lateral(1.3) + 0.08 * A;
+      break;
+    }
+    case 'follow': { // 걸어가며 뒤따라가듯 꾸준히 전진 + 발걸음 흔들림
+      const steps = Math.max(2, Math.round((seconds || 5) * 1.6));
+      eye = [0.08 * r * Math.sin(TAU * steps / 2 * t), 0.06 * r * Math.abs(Math.sin(TAU * steps / 2 * t)), D - 0.7 * A * t];
+      roll = 0.006 * A * Math.sin(TAU * steps / 2 * t);
+      cover += lateral(0.4) + 0.02 + Math.abs(roll) * Math.max(o, 1 / o);
+      break;
+    }
+    case 'closeup': { // 주인공 얼굴까지 확 다가가는 클로즈업 (끝에서 천천히 멈춤)
+      const c = 1 - Math.pow(1 - t, 3);
+      eye = [0, 0.02 * A * c, D - 0.55 * A * c];
+      target[1] = 0.02 * A * c;
+      fov = 1 / (1 + 0.9 * A * c);
+      break;
+    }
+    case 'risingspiral': { // 한 바퀴 돌면서 아래에서 위로 올라가며 다가감
+      const a = TAU * t;
+      eye = [r * Math.sin(a), -0.7 * r + 1.4 * r * e, D - 0.35 * A * e + 0.15 * r * Math.cos(a)];
+      cover += lateral(1.5);
+      break;
+    }
+    case 'groundskim': { // 땅에 붙을 듯 낮게, 살짝 올려다보며 앞으로 미끄러지듯
+      eye = [0.15 * r * (2 * e - 1), -0.9 * r, D - 0.7 * A * e];
+      target[1] = 0.12 * r;
+      cover += lateral(1.3);
+      break;
+    }
+    case 'counter': { // 카메라는 옆으로 가고 시선은 반대로 → 주인공 주위를 도는 듯한 강한 입체감
+      const s = 2 * e - 1;
+      eye = [1.4 * r * s, 0.05 * r, D - 0.15 * A];
+      target[0] = -0.25 * r * s;
+      cover += lateral(2.0) + 0.04 * A;
+      break;
+    }
+    case 'fpv': { // 드론처럼 빠르게 날아 들어가며 좌우로 기울기
+      const sw = Math.sin(TAU * t);
+      eye = [0.45 * r * sw, 0.1 * r * Math.sin(2 * TAU * t), D - 1.05 * A * (0.35 * t + 0.65 * e)];
+      target[0] = 0.2 * r * sw;
+      roll = -0.06 * A * Math.cos(TAU * t);
+      cover += lateral(0.9) + 0.06 * A * Math.max(o, 1 / o);
       break;
     }
   }
