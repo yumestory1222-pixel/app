@@ -32,6 +32,13 @@ export const MOTIONS = [
   { id: 'groundskim', name: '그라운드 스킴' },
   { id: 'counter', name: '카운터 모션' },
   { id: 'fpv', name: 'FPV 드론' },
+  { id: 'rackfocus', name: '랙 포커스' },
+  { id: 'reveal', name: '전경 리빌' },
+  { id: 'tracking', name: '포워드 트래킹' },
+  { id: 'orbit180', name: '180° 오빗' },
+  { id: 'helix', name: '헬릭스 오빗' },
+  { id: 'topdown', name: '탑다운' },
+  { id: 'birdseye', name: '버드아이' },
 ];
 
 export const GRADES = [
@@ -58,7 +65,7 @@ function cameraAt(id, t, A, S, F, o, seconds, tv) {
   const r = 0.34 * A;
   const e = ease(t);
   const lateral = (k) => k * r * S / D; // 옆으로 움직일 때 가장자리가 드러나지 않게 더 확대할 양
-  let eye = [0, 0, D], fov = 1, cover = 1.02, roll = 0;
+  let eye = [0, 0, D], fov = 1, cover = 1.02, roll = 0, rack = -1;
   switch (id) {
     case 'zoom':
       eye = [0, 0.04 * A * e, D - 0.75 * A * e];
@@ -226,8 +233,48 @@ function cameraAt(id, t, A, S, F, o, seconds, tv) {
       cover += lateral(0.9) + 0.06 * A * Math.max(o, 1 / o);
       break;
     }
+    case 'rackfocus': // 배경에 맞던 초점이 주인공으로 옮겨오며 살짝 다가감
+      rack = ease(Math.min(1, Math.max(0, (t - 0.15) / 0.55)));
+      eye = [0, 0, D - 0.18 * A * e];
+      break;
+    case 'reveal': { // 옆 가까이에서 시작해 뒤로 빠지며 장면 전체를 드러냄
+      const k = 1 - e;
+      eye = [1.3 * r * k, 0.1 * r * k, D - 0.6 * A * k];
+      target[0] = 0.35 * r * k;
+      cover += lateral(1.5);
+      break;
+    }
+    case 'tracking': // 일정한 속도로 곧게 앞으로 (가속·감속 없이)
+      eye = [0, -0.1 * r + 0.1 * r * t, D - 0.85 * A * t];
+      cover += lateral(0.3);
+      break;
+    case 'orbit180': { // 주인공을 중심으로 크게 반 바퀴 돌 듯 (사진 한 장이라 가능한 만큼만)
+      const R0 = D + F, phi = 0.24 * A * (2 * e - 1);
+      eye = [R0 * Math.sin(phi), 0.05 * r, R0 * Math.cos(phi) - F];
+      cover += (0.9 * S / D + 0.6 * Math.max(1, o)) * Math.sin(0.24 * A) + 0.04 * A;
+      break;
+    }
+    case 'helix': { // 주인공 주위를 돌면서 나선처럼 올라감
+      const R0 = D + F, phi = 0.2 * A * Math.sin(TAU * t);
+      eye = [R0 * Math.sin(phi), -0.6 * r + 1.2 * r * e, R0 * Math.cos(phi) - F - 0.25 * A * e];
+      cover += (0.9 * S / D + 0.6 * Math.max(1, o)) * Math.sin(0.2 * A) + lateral(0.6);
+      break;
+    }
+    case 'topdown': { // 위에서 내려다보는 시점으로 천천히 돌며 내려감
+      roll = 0.16 * A * (2 * e - 1);
+      eye = [0, 0.9 * r, D - 0.5 * A * e];
+      target[1] = -0.2 * r;
+      cover = Math.cos(Math.abs(roll)) + Math.sin(Math.abs(roll)) * Math.max(o, 1 / o) + 0.04 + lateral(0.9);
+      break;
+    }
+    case 'birdseye': // 높은 곳에서 내려다보며 천천히 앞으로 흘러감
+      eye = [0.3 * r * (2 * e - 1), 1.0 * r, D - 0.3 * A * e];
+      target[1] = -0.3 * r;
+      target[0] = 0.15 * r * (2 * e - 1);
+      cover += lateral(1.3) + 0.04 * A;
+      break;
   }
-  return { eye, target, fov: fov / cover, roll };
+  return { eye, target, fov: fov / cover, roll, rack };
 }
 
 const HP = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -244,9 +291,22 @@ void main(){ vUv = aUv; gl_Position = uMVP * vec4(aPos, 1.0); }`;
 const MESH_FS = HP + `
 varying vec2 vUv;
 uniform sampler2D uTex; uniform sampler2D uDepth; uniform float uShowDepth;
+uniform vec2 uTexel; uniform float uBlur, uFocus;
+vec3 disk(vec2 uv, float r) { // 초점이 안 맞은 곳을 흐리게 (랙 포커스용)
+  vec3 acc = texture2D(uTex, uv).rgb;
+  for (int i = 0; i < 20; i++) {
+    float fi = float(i) + 0.5, a = fi * 2.39996;
+    acc += texture2D(uTex, uv + vec2(cos(a), sin(a)) * sqrt(fi / 20.0) * r * uTexel).rgb;
+  }
+  return acc / 21.0;
+}
 void main(){
   vec3 c = texture2D(uTex, vUv).rgb;
   float d = texture2D(uDepth, vUv).r;
+  if (uBlur > 0.0) {
+    float r = uBlur * clamp(abs(d - uFocus) * 2.4 - 0.06, 0.0, 1.0);
+    if (r > 0.6) c = disk(vUv, r);
+  }
   vec3 dc = mix(vec3(0.05, 0.05, 0.25), vec3(1.0, 0.85, 0.3), d);
   gl_FragColor = vec4(mix(c, dc, uShowDepth), 1.0);
 }`;
@@ -434,6 +494,9 @@ export class Renderer {
     gl.useProgram(m.p);
     gl.uniformMatrix4fv(u.uMVP, false, mvp);
     gl.uniform1f(u.uShowDepth, this.showDepth ? 1 : 0);
+    gl.uniform2f(u.uTexel, 1 / this.texW, 1 / this.texH);
+    gl.uniform1f(u.uBlur, cam.rack >= 0 ? 0.011 * Math.max(this.texW, this.texH) : 0);
+    gl.uniform1f(u.uFocus, cam.rack >= 0 ? 0.08 + (this.focusDepth - 0.08) * cam.rack : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.depthTex);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
